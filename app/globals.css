@@ -119,8 +119,7 @@ b.sys { color: var(--sys); }
 .w path { fill: none; stroke-linecap: round; }
 .w .w-base { stroke-width: 8; }
 .w .w-flow { stroke-width: 6; }
-.w.jarvis { --c: var(--jarvis); }
-.w.cody { --c: var(--cody); }
+.w { --c: var(--ok); }
 .w.live .w-base { stroke: color-mix(in srgb, var(--c) 28%, transparent); }
 .w.live .w-flow { stroke: var(--c); stroke-dasharray: 12 12; animation: wireflow 0.8s linear infinite; filter: drop-shadow(0 0 6px var(--c)); }
 .w.quiet .w-base { stroke: color-mix(in srgb, var(--warn) 25%, transparent); }
@@ -154,8 +153,7 @@ b.sys { color: var(--sys); }
   width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
   border-radius: 18px; padding: 16px 12px; border: 2px solid var(--line); background: var(--bg);
 }
-.spoke.jarvis { --c: var(--jarvis); --c-soft: var(--jarvis-soft); }
-.spoke.cody { --c: var(--cody); --c-soft: var(--cody-soft); }
+.spoke { --c: var(--ok); --c-soft: color-mix(in srgb, var(--ok) 16%, var(--bg)); }
 .spoke.live .spoke-card {
   border-color: var(--c); background: linear-gradient(180deg, var(--c-soft), var(--bg) 70%);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 14%, transparent);

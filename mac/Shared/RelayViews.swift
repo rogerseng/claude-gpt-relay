@@ -12,7 +12,7 @@ struct CharacterBadge: View {
                 .scaledToFit()
                 .frame(width: size, height: size)
                 .opacity(c.state == "off" ? 0.55 : 1)
-                .overlay(Circle().stroke(c.state == "live" ? c.tint : c.stateColor, lineWidth: size > 40 ? 3 : 2))
+                .overlay(Circle().stroke(c.stateColor, lineWidth: size > 40 ? 3 : 2))
             Image(c.serviceIcon)
                 .resizable()
                 .frame(width: size * 0.38, height: size * 0.38)
@@ -75,7 +75,7 @@ struct ConnectionDiagram: View {
                             .overlay(Image(systemName: "xmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white))
                             .position(mid)
                     } else {
-                        let col = c.state == "live" ? c.tint : Color.relayWarn
+                        let col = c.state == "live" ? Color.relayOK : Color.relayWarn
                         path.stroke(col.opacity(0.28), style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         path.stroke(col, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: c.state == "live" ? [] : [6, 5]))
                     }

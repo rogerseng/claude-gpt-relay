@@ -378,7 +378,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </div>
         </div>
         <p className="muted small">
-          A glowing moving line with a green check means connected (it read the notebook in the last 3 days). Amber means quiet for a few days. A red broken line means it has not connected yet. Each one reads it by itself at the start of your work chats.
+          A glowing green moving line with a check means connected (it read the notebook in the last 3 days). Amber means quiet for a few days. A red broken line means it has not connected yet. Each one reads it by itself at the start of your work chats.
         </p>
       </section>
 
