@@ -318,7 +318,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             ? "Yes. All three are plugged into the notebook."
             : liveCount === 0
               ? "Not yet. None of them has checked in recently."
-              : `${liveCount} of 3 are plugged in. The grey one below hasn't checked in yet.`}
+              : `${liveCount} of 3 are plugged in. The red one below hasn't checked in yet.`}
         </p>
         <div className="wiring">
           <div className="hub">
@@ -331,7 +331,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 const x = [50, 150, 250][i];
                 const d = `M150 0 C150 45, ${x} 40, ${x} 90`;
                 return (
-                  <g key={s.reader} className={`w ${s.state}`}>
+                  <g key={s.reader} className={`w ${s.state} ${s.author === "chatgpt" ? "jarvis" : "cody"}`}>
                     <path className="w-base" d={d} vectorEffect="non-scaling-stroke" />
                     <path className="w-flow" d={d} vectorEffect="non-scaling-stroke" />
                   </g>
@@ -344,7 +344,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </div>
           <div className="spokes">
             {sides.map((s) => (
-              <div className={`spoke ${s.state}`} key={s.reader}>
+              <div className={`spoke ${s.state} ${s.author === "chatgpt" ? "jarvis" : "cody"}`} key={s.reader}>
                 <div className="wire" aria-hidden />
                 <div className="spoke-card">
                   <Avatar author={s.author} size="lg" />
@@ -352,7 +352,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     {s.name} <span className="muted">in {s.where}</span>
                   </b>
                   <span className={`pill-state ${s.state}`}>
-                    <i />
+                    <i aria-hidden>{s.state === "live" ? "✓" : s.state === "off" ? "✕" : "!"}</i>
                     {STATE_WORD[s.state]}
                   </span>
                   {s.state === "off" ? (
@@ -378,7 +378,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </div>
         </div>
         <p className="muted small">
-          A green moving line means that assistant read the notebook in the last 3 days. Each one reads it by itself at the start of your work chats.
+          A glowing moving line with a green check means connected (it read the notebook in the last 3 days). Amber means quiet for a few days. A red broken line means it has not connected yet. Each one reads it by itself at the start of your work chats.
         </p>
       </section>
 

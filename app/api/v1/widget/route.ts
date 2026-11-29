@@ -1,0 +1,45 @@
+import { isWidgetRequest } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { json } from "@/lib/http";
+
+export const dynamic = "force-dynamic";
+
+const SIDES = [
+  { reader: "chatgpt:jarvis", who: "jarvis", name: "Jarvis", where: "ChatGPT" },
+  { reader: "claude:app", who: "cody", name: "Cody", where: "Claude app" },
+  { reader: "claude:code", who: "cody", name: "Cody", where: "Claude Code" },
+] as const;
+
+const NAME: Record<string, string> = { chatgpt: "Jarvis", claude: "Cody", roger: "You", any: "Either" };
+
+/** What the Mac widget shows: who is connected, what's waiting, and the latest few things saved. Read only. */
+export async function GET(req: Request) {
+  if (!isWidgetRequest(req)) return json({ error: "unauthorized" }, 401);
+  const sql = db();
+  const [receipts, waiting, recent, counts] = await Promise.all([
+    sql<Array<{ reader: string; last_checked_at: Date }>>`select reader, last_checked_at from relay.receipts`,
+    sql<Array<{ title: string; author: string; assignee: string | null; created_at: Date }>>`
+      select title, author, assignee, created_at from relay.entries
+       where kind = 'handoff' and handoff_state = 'open' and archived_at is null order by created_at asc limit 5`,
+    sql<Array<{ title: string; author: string; kind: string; created_at: Date }>>`
+      select title, author, kind, created_at from relay.entries where archived_at is null order by created_at desc limit 5`,
+    sql<Array<{ active: number }>>`select count(*)::int as active from relay.entries where archived_at is null`,
+  ]);
+  const now = Date.now();
+  const connections = SIDES.map((s) => {
+    const last = receipts.find((r) => r.reader === s.reader)?.last_checked_at ?? null;
+    const hours = last ? (now - new Date(last).getTime()) / 3.6e6 : Infinity;
+    return { ...s, state: !last ? "off" : hours < 72 ? "live" : "quiet", lastRead: last };
+  });
+  return json(
+    {
+      generatedAt: new Date(),
+      connections,
+      waiting: waiting.map((w) => ({ title: w.title, from: NAME[w.author] ?? w.author, to: NAME[w.assignee ?? "any"] ?? "Either", at: w.created_at })),
+      recent: recent.map((r) => ({ title: r.title, by: NAME[r.author] ?? "Relay", who: r.author, kind: r.kind, at: r.created_at })),
+      remembered: counts[0]?.active ?? 0,
+    },
+    200,
+    { "cache-control": "no-store" },
+  );
+}

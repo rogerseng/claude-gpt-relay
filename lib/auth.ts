@@ -93,3 +93,18 @@ export function verifySessionValue(value: string | undefined | null): boolean {
     return false;
   }
 }
+
+/* ---------- Mac widget (read only) ---------- */
+
+/** A read-only token for the Mac widget, derived from the dashboard password so no extra setting is needed. */
+export function widgetToken(): string | null {
+  const pw = env("RELAY_DASHBOARD_PASSWORD");
+  if (!pw) return null;
+  return "relay_widget_" + createHmac("sha256", pw).update("relay-mac-widget-v1").digest("base64url").slice(0, 40);
+}
+
+export function isWidgetRequest(req: Request): boolean {
+  const m = (req.headers.get("authorization") ?? "").match(/^Bearer\s+(.+)$/i);
+  const expected = widgetToken();
+  return !!m && !!expected && safeEqual(m[1].trim(), expected);
+}
