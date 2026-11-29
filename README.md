@@ -121,11 +121,11 @@ Then merge `integrations/claude-code/settings.snippet.json` into `~/.claude/sett
 
 </details>
 
-### 7. Connect ChatGPT
+### 7. Connect ChatGPT (Jarvis)
 
-Follow `integrations/chatgpt/gpt-instructions.md` to create the **Jarvis** custom GPT with Relay actions. Use the Bearer token `RELAY_CHATGPT_TOKEN`, and import the schema from `https://relay.sengbot.com/api/v1/openapi.json`. Keep it shared as Only me.
+OpenAI is retiring custom GPTs (December 11, 2026), so Jarvis is a ChatGPT **plugin** that connects to Relay's MCP endpoint with the ChatGPT token, plus a ChatGPT **project** named Jarvis that holds his instructions. Follow `integrations/chatgpt/jarvis-setup.md`.
 
-Use Jarvis for your business, planning and script chats. Regular ChatGPT chats can't reach Relay.
+Use the Jarvis project for your business, planning and script chats. The REST actions and OpenAPI schema still work if you ever want them.
 
 ### 8. Try it
 

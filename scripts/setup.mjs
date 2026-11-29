@@ -166,13 +166,17 @@ npm run connect:claude-code
 
 That adds the MCP server, the session start hook, the settings and the CLAUDE.md section in one go.
 
-## 5. Jarvis GPT (ChatGPT)
+## 5. Jarvis (ChatGPT)
 
-Follow integrations/chatgpt/gpt-instructions.md, using:
+Custom GPTs are being retired, so Jarvis is a ChatGPT plugin plus a project. Follow integrations/chatgpt/jarvis-setup.md, using:
 
-- Action authentication: API Key, Bearer, value \`${env.RELAY_CHATGPT_TOKEN}\`
-- Import schema from URL: \`${URL_}/api/v1/openapi.json\`
-- Privacy policy: \`${URL_}/privacy\`
+- Plugin: Plugins > Add > Add custom MCP server, name \`Jarvis Relay\`, No authentication, Server URL:
+
+\`\`\`
+${URL_}/mcp/${env.RELAY_CHATGPT_TOKEN}
+\`\`\`
+
+- Project instructions: integrations/chatgpt/jarvis-project-instructions.md
 `;
 const sheetPath = join(ROOT, "relay-connect.md");
 writePrivate(sheetPath, sheet);
