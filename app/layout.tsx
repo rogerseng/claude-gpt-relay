@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Claude GPT Relay",
+  title: "Relay",
+  applicationName: "Relay",
+  appleWebApp: { capable: true, title: "Relay", statusBarStyle: "default" },
   description: "One shared memory for Claude and ChatGPT.",
   robots: { index: false, follow: false },
 };

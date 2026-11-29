@@ -43,6 +43,33 @@ export async function addEntryAction(form: FormData) {
   back(form, message);
 }
 
+/** One text box: the first line becomes the title, the rest the details. */
+export async function quickNoteAction(form: FormData) {
+  await requireSignedIn();
+  let message: Record<string, string>;
+  try {
+    const text = (str(form, "text") ?? "").replace(/\r\n/g, "\n");
+    const forWho = str(form, "for") ?? "none";
+    const firstLine = text.split("\n")[0].trim();
+    const title = firstLine.length > 160 ? firstLine.slice(0, 157).replace(/\s+\S*$/, "") + "…" : firstLine;
+    const body = text.length > title.length ? text : undefined;
+    const isTodo = ["chatgpt", "claude", "any"].includes(forWho);
+    const input = saveInput.parse({
+      kind: isTodo ? "handoff" : "note",
+      area: str(form, "area")?.toLowerCase(),
+      title,
+      body,
+      assignee: isTodo ? forWho : undefined,
+    });
+    const r = await saveEntry(roger, input);
+    message = { saved: r.duplicate ? "duplicate" : r.entry.id.slice(0, 8) };
+  } catch (err) {
+    message = { error: err instanceof RelayError ? err.message : "Type something to save first." };
+  }
+  revalidatePath("/");
+  back(form, message);
+}
+
 export async function completeAction(form: FormData) {
   await requireSignedIn();
   await completeHandoff(roger, str(form, "id") ?? "", str(form, "note"));

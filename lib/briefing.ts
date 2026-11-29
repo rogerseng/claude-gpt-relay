@@ -160,7 +160,7 @@ export function formatWhen(iso: string | Date | null, tz = timezone()): string {
   }).format(d);
 }
 
-const ASSISTANT_NAME: Record<string, string> = { claude: "Jean Claude", chatgpt: "Jarvis", roger: "Roger", any: "anyone" };
+const ASSISTANT_NAME: Record<string, string> = { claude: "Cody", chatgpt: "Jarvis", roger: "Roger", any: "anyone" };
 
 export function readerName(reader: string | null): string {
   if (!reader) return "someone";

@@ -9,14 +9,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="login">
       <div className="panel">
-        <h1>Claude GPT Relay</h1>
-        <p className="muted small" style={{ marginTop: 0 }}>
-          Shared memory for Claude and ChatGPT.
+        <h1>Relay</h1>
+        <p className="muted" style={{ marginTop: 0 }}>
+          The shared notebook for Jarvis and Cody. Sign in once and this browser stays signed in for a year.
         </p>
         {error ? <div className="notice err">That password didn&apos;t work.</div> : null}
         <form method="post" action="/api/auth/login">
           <div className="field">
-            <label htmlFor="password">Dashboard password</label>
+            <label htmlFor="password">Password (in 1Password, note "Claude GPT Relay")</label>
             <input id="password" name="password" type="password" autoComplete="current-password" required autoFocus />
           </div>
           <button className="primary" type="submit">

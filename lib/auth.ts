@@ -62,7 +62,7 @@ export function actorFromRequest(req: Request): Actor {
 /* ---------- Dashboard session ---------- */
 
 export const SESSION_COOKIE = "relay_session";
-const SESSION_DAYS = 30;
+const SESSION_DAYS = 365;
 
 function sessionKey(): Buffer {
   const pw = env("RELAY_DASHBOARD_PASSWORD");

@@ -139,7 +139,7 @@ Use the Jarvis project for your business, planning and script chats. The REST ac
 - The Claude connector URL contains the token. Treat the whole URL like a password.
 - Tables live in a private `relay` schema with row level security on, so Supabase's public API can't reach them.
 - Relay tells both assistants never to save passwords, keys, or card, bank or government ID numbers, and refuses saves that look like they contain one.
-- The dashboard uses a signed, HTTP only session cookie that lasts 30 days. Changing `RELAY_DASHBOARD_PASSWORD` signs out every browser.
+- The dashboard uses a signed, HTTP only session cookie that lasts a year. Changing `RELAY_DASHBOARD_PASSWORD` signs out every browser.
 
 ## Reference
 

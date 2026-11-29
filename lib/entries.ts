@@ -47,7 +47,7 @@ export function savedBy(e: Pick<EntryRow, "author" | "surface">): string {
   if (e.author === "roger") return "Roger";
   if (e.author === "system") return "Relay upkeep";
   if (e.author === "chatgpt" && e.surface === "jarvis") return "Jarvis";
-  const name = e.author === "claude" ? "Jean Claude" : "Jarvis";
+  const name = e.author === "claude" ? "Cody" : "Jarvis";
   return `${name} (${e.surface})`;
 }
 

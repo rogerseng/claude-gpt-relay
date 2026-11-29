@@ -6,7 +6,7 @@ Jarvis is Roger's business assistant in ChatGPT. OpenAI is retiring custom GPTs 
 
 1. In ChatGPT, open **Plugins**, click **Add**, then **Add custom MCP server**.
 2. Name: `Jarvis Relay` (plain "Relay" is taken by another app).
-3. Description: `Shared memory with Jean Claude (Claude)`
+3. Description: `Shared memory with Cody (Claude)`
 4. Connection: **Server URL**, and paste `https://YOUR_RELAY_ADDRESS/mcp/YOUR_RELAY_CHATGPT_TOKEN` (relay-connect.md section 5 has it filled in). The token in the URL is the password.
 5. Authentication: **No authentication**.
 6. Tick **I understand and want to continue**, then **Create as a plugin** and **Connect**.
@@ -21,4 +21,4 @@ Relay recognizes the ChatGPT token and sends Jarvis his own instructions, and hi
 
 ## 3. Check it
 
-Start a chat in the Jarvis project and say "What's new from Jean Claude?" It should call relay_briefing and summarize it.
+Start a chat in the Jarvis project and say "What's new from Cody?" It should call relay_briefing and summarize it.

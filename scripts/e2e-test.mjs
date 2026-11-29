@@ -380,7 +380,7 @@ await check("signing in shows what both assistants saved", async () => {
   const html = await page.text();
   assert(page.status === 200, `got ${page.status}`);
   assert(html.includes(T.decision.replace("(", "(")) || html.includes("Makado beta moves to January"), "decision missing");
-  assert(html.includes("Jean Claude (code)") && html.includes("Jarvis"), "authors missing");
+  assert(html.includes("Cody (code)") && html.includes("Jarvis"), "authors missing");
 });
 
 await code?.close();

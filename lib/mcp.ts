@@ -21,20 +21,20 @@ import { formatWhen, readerName } from "./briefing";
 const SIDES = {
   claude: {
     key: "claude",
-    name: "Jean Claude",
-    intro: `Relay is the shared memory between you (Claude, whom Roger calls "Jean Claude") and ChatGPT (Roger's business assistant, whom he calls "Jarvis"). Answer to either name.`,
+    name: "Cody",
+    intro: `Relay is the shared memory between you (Claude, whom Roger calls "Cody") and ChatGPT (Roger's business assistant, whom he calls "Jarvis"). Answer to either name.`,
   },
   chatgpt: {
     key: "chatgpt",
     name: "Jarvis",
-    intro: `You are Jarvis, Roger's business assistant in ChatGPT, for business, planning, brand deals and content (YouTube videos, scripts, posting). Relay is the shared memory between you and Claude, whom Roger calls "Jean Claude" (code, app builds, long documents, anything technical).`,
+    intro: `You are Jarvis, Roger's business assistant in ChatGPT, for business, planning, brand deals and content (YouTube videos, scripts, posting). Relay is the shared memory between you and Claude, whom Roger calls "Cody" (code, app builds, long documents, anything technical).`,
   },
 } as const;
 
 /** Relay's instructions, written for whichever assistant is connecting. */
 export function mcpInstructions(actor: Pick<Actor, "assistant">): string {
   const me = actor.assistant === "chatgpt" ? SIDES.chatgpt : SIDES.claude;
-  const other = actor.assistant === "chatgpt" ? { key: "claude", name: "Jean Claude" } : { key: "chatgpt", name: "Jarvis" };
+  const other = actor.assistant === "chatgpt" ? { key: "claude", name: "Cody" } : { key: "chatgpt", name: "Jarvis" };
   return `${me.intro} Roger uses both, and Relay keeps you up to date with each other so he never has to copy anything between you.
 
 1. Check in first. At the start of any work conversation (business, a project, planning, content, code), call relay_briefing before your first substantive reply. It shows handoffs assigned to you, what ${other.name} or Roger saved since your last check, each project's status, and Roger's standing preferences. Follow the preferences. Skip it only for quick, unrelated questions.
@@ -81,7 +81,7 @@ async function guarded(fn: () => Promise<ReturnType<typeof text>>) {
 
 export function buildMcpServer(actor: Actor): McpServer {
   const server = new McpServer({ name: "relay", title: "Claude GPT Relay", version: "1.0.0" }, { instructions: mcpInstructions(actor) });
-  const otherName = actor.assistant === "chatgpt" ? "Jean Claude" : "Jarvis";
+  const otherName = actor.assistant === "chatgpt" ? "Cody" : "Jarvis";
 
   server.registerTool(
     "relay_briefing",

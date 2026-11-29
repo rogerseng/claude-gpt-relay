@@ -27,7 +27,7 @@ export async function loadDashboard(f: Filters) {
     where.push(`(search @@ websearch_to_tsquery('english', ${p(f.q)}) or title ilike ${like} or body ilike ${like})`);
   }
 
-  const [entries, openHandoffs, statuses, receipts, upkeep, areas, counts] = await Promise.all([
+  const [entries, openHandoffs, statuses, receipts, upkeep, areas, counts, saves] = await Promise.all([
     sql.unsafe<Array<EntryRow & { total: string }>>(
       `select ${COLUMNS}, count(*) over () as total from relay.entries where ${where.join(" and ")}
         order by ${f.archived ? "archived_at" : "updated_at"} desc limit ${f.limit}`,
@@ -50,6 +50,9 @@ export async function loadDashboard(f: Filters) {
       select count(*) filter (where archived_at is null)::int as active,
              count(*) filter (where archived_at is not null)::int as archived
         from relay.entries`,
+    sql<Array<{ reader: string; n: number; last: Date }>>`
+      select author || ':' || surface as reader, count(*)::int as n, max(created_at) as last
+        from relay.entries where author in ('claude', 'chatgpt') group by 1`,
   ]);
 
   return {
@@ -61,5 +64,6 @@ export async function loadDashboard(f: Filters) {
     upkeep: upkeep[0] ?? null,
     areas: areas.map((a) => a.area),
     counts: counts[0] ?? { active: 0, archived: 0 },
+    saves,
   };
 }
