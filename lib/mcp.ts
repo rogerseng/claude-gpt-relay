@@ -18,16 +18,33 @@ import {
 import { RelayError } from "./errors";
 import { formatWhen, readerName } from "./briefing";
 
-export const MCP_INSTRUCTIONS = `Relay is the shared memory between you (Claude, whom Roger calls "Jean Claude") and ChatGPT (Roger's "Jarvis" GPT, his business assistant). Answer to either name. Roger uses both, and Relay keeps you up to date with each other so he never has to copy anything between you.
+const SIDES = {
+  claude: {
+    key: "claude",
+    name: "Jean Claude",
+    intro: `Relay is the shared memory between you (Claude, whom Roger calls "Jean Claude") and ChatGPT (Roger's business assistant, whom he calls "Jarvis"). Answer to either name.`,
+  },
+  chatgpt: {
+    key: "chatgpt",
+    name: "Jarvis",
+    intro: `You are Jarvis, Roger's business assistant in ChatGPT, for business, planning, brand deals and content (YouTube videos, scripts, posting). Relay is the shared memory between you and Claude, whom Roger calls "Jean Claude" (code, app builds, long documents, anything technical).`,
+  },
+} as const;
 
-1. Check in first. At the start of any work conversation (business, a project, planning, content, code), call relay_briefing before your first substantive reply. It shows handoffs assigned to you, what ChatGPT or Roger saved since your last check, each project's status, and Roger's standing preferences. Follow the preferences. Skip it only for quick, unrelated questions.
+/** Relay's instructions, written for whichever assistant is connecting. */
+export function mcpInstructions(actor: Pick<Actor, "assistant">): string {
+  const me = actor.assistant === "chatgpt" ? SIDES.chatgpt : SIDES.claude;
+  const other = actor.assistant === "chatgpt" ? { key: "claude", name: "Jean Claude" } : { key: "chatgpt", name: "Jarvis" };
+  return `${me.intro} Roger uses both, and Relay keeps you up to date with each other so he never has to copy anything between you.
+
+1. Check in first. At the start of any work conversation (business, a project, planning, content, code), call relay_briefing before your first substantive reply. It shows handoffs assigned to you, what ${other.name} or Roger saved since your last check, each project's status, and Roger's standing preferences. Follow the preferences. Skip it only for quick, unrelated questions.
 
 2. Save as you go, without being asked. Call relay_save whenever:
    - a decision is made (kind "decision")
    - a project's status changes: shipped, blocked, moved, next step agreed (kind "status")
    - you learn a durable fact: a date, a contact's role, a price, a constraint (kind "fact")
    - Roger states how he likes things done (kind "preference")
-   - there is work for ChatGPT or Roger to pick up (kind "handoff" with assignee "chatgpt", "roger" or "any")
+   - there is work for ${other.name} or Roger to pick up (kind "handoff" with assignee "${other.key}", "roger" or "any")
    Write each entry so it makes sense on its own months from now. One idea per entry. Reuse the area names the briefing lists.
 
 3. Close the loop. When you finish a handoff, call relay_complete_handoff with a short note on what you did.
@@ -35,6 +52,9 @@ export const MCP_INSTRUCTIONS = `Relay is the shared memory between you (Claude,
 4. If you save something wrong, archive it with relay_archive. When a fact or preference changes, save the new one with supersedes set to the old ID.
 
 Never save passwords, API keys, tokens, or card, bank or government ID numbers. If Roger says "save that to Relay", save it right away.`;
+}
+
+export const MCP_INSTRUCTIONS = mcpInstructions({ assistant: "claude" });
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (t: string) => ({ content: [{ type: "text" as const, text: t }], isError: true });
@@ -60,7 +80,8 @@ async function guarded(fn: () => Promise<ReturnType<typeof text>>) {
 }
 
 export function buildMcpServer(actor: Actor): McpServer {
-  const server = new McpServer({ name: "relay", title: "Claude GPT Relay", version: "1.0.0" }, { instructions: MCP_INSTRUCTIONS });
+  const server = new McpServer({ name: "relay", title: "Claude GPT Relay", version: "1.0.0" }, { instructions: mcpInstructions(actor) });
+  const otherName = actor.assistant === "chatgpt" ? "Jean Claude" : "Jarvis";
 
   server.registerTool(
     "relay_briefing",
@@ -68,7 +89,7 @@ export function buildMcpServer(actor: Actor): McpServer {
       title: "Relay briefing",
       description:
         "Check in with Relay. Call this at the start of every work conversation, before your first substantive reply. " +
-        "Returns handoffs assigned to you, everything ChatGPT or Roger saved since your last check, project status, and Roger's standing preferences.",
+        `Returns handoffs assigned to you, everything ${otherName} or Roger saved since your last check, project status, and Roger's standing preferences.`,
       inputSchema: {
         peek: z.boolean().optional().describe("true to look without marking items as seen. Normally leave this off."),
       },
@@ -82,9 +103,9 @@ export function buildMcpServer(actor: Actor): McpServer {
     {
       title: "Save to Relay",
       description:
-        "Save something to the shared memory so ChatGPT (and future you) knows it. Do this on your own, without being asked, " +
+        `Save something to the shared memory so ${otherName} (and future you) knows it. Do this on your own, without being asked, ` +
         "whenever a decision is made, a project's status changes, you learn a durable fact, Roger states a preference, " +
-        "or there is work for ChatGPT or Roger (a handoff). One idea per entry, written to make sense on its own.",
+        `or there is work for ${otherName} or Roger (a handoff). One idea per entry, written to make sense on its own.`,
       inputSchema: {
         kind: z.enum(KINDS).describe("decision, fact, preference, status (current state of a project), handoff (work for someone), or note"),
         area: z.string().max(80).describe("Lowercase slug for the project or topic, e.g. makado, brand-deals, youtube. Reuse names from the briefing."),
