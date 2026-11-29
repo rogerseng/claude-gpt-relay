@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/relay-briefing.sh",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "mcp__relay__relay_briefing",
+      "mcp__relay__relay_save",
+      "mcp__relay__relay_search",
+      "mcp__relay__relay_get",
+      "mcp__relay__relay_complete_handoff",
+      "mcp__relay__relay_archive"
+    ]
+  }
+}

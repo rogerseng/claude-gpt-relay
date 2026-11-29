@@ -1,0 +1,185 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import type { Actor } from "./auth";
+import { buildBriefing, renderBriefingText } from "./briefing";
+import {
+  ASSIGNEES,
+  AUTHORS,
+  KINDS,
+  archiveEntry,
+  completeHandoff,
+  resolveEntry,
+  saveEntry,
+  searchEntries,
+  serializeEntry,
+  shortId,
+  type EntryRow,
+} from "./entries";
+import { RelayError } from "./errors";
+import { formatWhen, readerName } from "./briefing";
+
+export const MCP_INSTRUCTIONS = `Relay is the shared memory between you (Claude) and ChatGPT (Roger's "Morgan" GPT). Roger uses both, and Relay keeps you up to date with each other so he never has to copy anything between you.
+
+1. Check in first. At the start of any work conversation (business, a project, planning, content, code), call relay_briefing before your first substantive reply. It shows handoffs assigned to you, what ChatGPT or Roger saved since your last check, each project's status, and Roger's standing preferences. Follow the preferences. Skip it only for quick, unrelated questions.
+
+2. Save as you go, without being asked. Call relay_save whenever:
+   - a decision is made (kind "decision")
+   - a project's status changes: shipped, blocked, moved, next step agreed (kind "status")
+   - you learn a durable fact: a date, a contact's role, a price, a constraint (kind "fact")
+   - Roger states how he likes things done (kind "preference")
+   - there is work for ChatGPT or Roger to pick up (kind "handoff" with assignee "chatgpt", "roger" or "any")
+   Write each entry so it makes sense on its own months from now. One idea per entry. Reuse the area names the briefing lists.
+
+3. Close the loop. When you finish a handoff, call relay_complete_handoff with a short note on what you did.
+
+4. If you save something wrong, archive it with relay_archive. When a fact or preference changes, save the new one with supersedes set to the old ID.
+
+Never save passwords, API keys, tokens, or card, bank or government ID numbers. If Roger says "save that to Relay", save it right away.`;
+
+const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
+const fail = (t: string) => ({ content: [{ type: "text" as const, text: t }], isError: true });
+
+function describeEntry(e: EntryRow, full = true): string {
+  const head = `[${shortId(e.id)}] ${e.kind}${e.kind === "handoff" ? ` for ${e.assignee} (${e.handoff_state})` : ""} · ${e.area} · ${e.title}`;
+  const meta = `Saved by ${serializeEntry(e).saved_by}, ${formatWhen(e.created_at)}${
+    e.updated_at.getTime() - e.created_at.getTime() > 1000 ? `, updated ${formatWhen(e.updated_at)}` : ""
+  }${e.archived_at ? `. ARCHIVED${e.archive_reason ? `: ${e.archive_reason}` : ""}` : ""}`;
+  const body = e.body ? (full ? e.body : e.body.length > 300 ? e.body.slice(0, 300) + " …" : e.body) : "";
+  const done = e.completed_at ? `Done by ${readerName(e.completed_by)} ${formatWhen(e.completed_at)}${e.completion_note ? `: ${e.completion_note}` : ""}` : "";
+  return [head, meta, body, done, e.tags.length ? `Tags: ${e.tags.join(", ")}` : ""].filter(Boolean).join("\n");
+}
+
+async function guarded(fn: () => Promise<ReturnType<typeof text>>) {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof RelayError) return fail(err.message);
+    console.error(err);
+    return fail("Relay hit an unexpected error. Try again in a moment.");
+  }
+}
+
+export function buildMcpServer(actor: Actor): McpServer {
+  const server = new McpServer({ name: "relay", title: "Claude GPT Relay", version: "1.0.0" }, { instructions: MCP_INSTRUCTIONS });
+
+  server.registerTool(
+    "relay_briefing",
+    {
+      title: "Relay briefing",
+      description:
+        "Check in with Relay. Call this at the start of every work conversation, before your first substantive reply. " +
+        "Returns handoffs assigned to you, everything ChatGPT or Roger saved since your last check, project status, and Roger's standing preferences.",
+      inputSchema: {
+        peek: z.boolean().optional().describe("true to look without marking items as seen. Normally leave this off."),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ peek }) => guarded(async () => text(renderBriefingText(await buildBriefing(actor, { peek }), { toolHint: "mcp" }))),
+  );
+
+  server.registerTool(
+    "relay_save",
+    {
+      title: "Save to Relay",
+      description:
+        "Save something to the shared memory so ChatGPT (and future you) knows it. Do this on your own, without being asked, " +
+        "whenever a decision is made, a project's status changes, you learn a durable fact, Roger states a preference, " +
+        "or there is work for ChatGPT or Roger (a handoff). One idea per entry, written to make sense on its own.",
+      inputSchema: {
+        kind: z.enum(KINDS).describe("decision, fact, preference, status (current state of a project), handoff (work for someone), or note"),
+        area: z.string().max(80).describe("Lowercase slug for the project or topic, e.g. makado, brand-deals, youtube. Reuse names from the briefing."),
+        title: z.string().min(1).max(200).describe("One line that says the whole thing, e.g. 'Makado beta moved to January'"),
+        body: z.string().max(20000).optional().describe("Details, reasons, numbers, links, next steps"),
+        assignee: z.enum(ASSIGNEES).optional().describe("Handoffs only: who should do it (chatgpt, claude, roger or any)"),
+        tags: z.array(z.string().max(40)).max(12).optional(),
+        supersedes: z.string().max(36).optional().describe("ID of an older entry this replaces. The old one gets archived."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) =>
+      guarded(async () => {
+        const r = await saveEntry(actor, args);
+        if (r.duplicate) return text(`Already in Relay as [${shortId(r.entry.id)}]. Nothing new saved.`);
+        let msg = `Saved [${shortId(r.entry.id)}] ${r.entry.kind} · ${r.entry.area} · ${r.entry.title}`;
+        if (r.entry.kind === "handoff") msg += `\nAssigned to ${r.entry.assignee}. It will show up in their next briefing.`;
+        if (r.superseded) msg += `\nArchived the entry it replaces: [${shortId(r.superseded.id)}] ${r.superseded.title}`;
+        return text(msg);
+      }),
+  );
+
+  server.registerTool(
+    "relay_search",
+    {
+      title: "Search Relay",
+      description:
+        "Search the shared memory by words, kind, area or author. Use it before answering questions about past decisions, " +
+        "rates, dates or project history, and to find an ID to complete or archive.",
+      inputSchema: {
+        query: z.string().max(300).optional().describe("Words to look for. Leave empty to list recent entries."),
+        kind: z.enum(KINDS).optional(),
+        area: z.string().max(80).optional(),
+        author: z.enum(AUTHORS).optional().describe("Who saved it"),
+        assignee: z.enum(ASSIGNEES).optional().describe("Handoffs assigned to this person"),
+        open_handoffs_only: z.boolean().optional(),
+        include_archived: z.boolean().optional(),
+        limit: z.number().int().min(1).max(100).optional().describe("Default 20"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (args) =>
+      guarded(async () => {
+        const rows = await searchEntries(args);
+        if (!rows.length) return text("No matching entries.");
+        return text(`${rows.length} result${rows.length === 1 ? "" : "s"}:\n\n` + rows.map((e) => describeEntry(e, false)).join("\n\n"));
+      }),
+  );
+
+  server.registerTool(
+    "relay_get",
+    {
+      title: "Get a Relay entry",
+      description: "Read one entry in full by its ID (the first 8 characters are enough).",
+      inputSchema: { id: z.string().min(8).max(36) },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ id }) => guarded(async () => text(describeEntry(await resolveEntry(id)))),
+  );
+
+  server.registerTool(
+    "relay_complete_handoff",
+    {
+      title: "Complete a handoff",
+      description: "Mark a handoff done once the work is finished, with a short note on what you did. The other assistant sees it in its next briefing.",
+      inputSchema: {
+        id: z.string().min(8).max(36),
+        note: z.string().max(4000).optional().describe("What was done, where it lives, anything left over"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ id, note }) =>
+      guarded(async () => {
+        const r = await completeHandoff(actor, id, note);
+        return text(r.alreadyDone ? `[${shortId(r.entry.id)}] was already done.` : `Marked [${shortId(r.entry.id)}] done: ${r.entry.title}`);
+      }),
+  );
+
+  server.registerTool(
+    "relay_archive",
+    {
+      title: "Archive a Relay entry",
+      description: "Hide an entry that was saved by mistake or is no longer true. It stays searchable with include_archived and can be restored from the dashboard.",
+      inputSchema: {
+        id: z.string().min(8).max(36),
+        reason: z.string().max(500).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ id, reason }) =>
+      guarded(async () => {
+        const r = await archiveEntry(actor, id, reason);
+        return text(r.alreadyArchived ? `[${shortId(r.entry.id)}] was already archived.` : `Archived [${shortId(r.entry.id)}] ${r.entry.title}`);
+      }),
+  );
+
+  return server;
+}

@@ -1,0 +1,247 @@
+import type { Actor } from "./auth";
+import { db } from "./db";
+import { timezone } from "./env";
+import { ENTRY_COLUMNS as COLUMNS, type EntryRow, listAreas, savedBy, serializeEntry, shortId } from "./entries";
+
+const LIMITS = { handoffs: 30, changes: 50, preferences: 40, statuses: 40, waiting: 20, areas: 40, body: 700 };
+const FIRST_CHECK_DAYS = 14;
+
+export type ChangeEvent = "new" | "updated" | "completed";
+
+export interface Briefing {
+  reader: string;
+  assistant: string;
+  surface: string;
+  generated_at: string;
+  last_check_at: string | null;
+  first_check: boolean;
+  peek: boolean;
+  timezone: string;
+  counts: { handoffs_for_you: number; changes_since_last_check: number; changes_not_shown: number };
+  handoffs_for_you: Array<ReturnType<typeof brief> & { new_since_last_check: boolean }>;
+  changes_since_last_check: Array<ReturnType<typeof brief> & { event: ChangeEvent }>;
+  project_status: Array<ReturnType<typeof brief>>;
+  preferences: Array<ReturnType<typeof brief>>;
+  waiting_on_others: Array<ReturnType<typeof brief>>;
+  known_areas: Array<{ area: string; entries: number; last_activity: string }>;
+  reminder: string;
+}
+
+function clip(s: string, n = LIMITS.body): { text: string; truncated: boolean } {
+  if (s.length <= n) return { text: s, truncated: false };
+  return { text: s.slice(0, n).replace(/\s+\S*$/, "") + " …", truncated: true };
+}
+
+function brief(e: EntryRow) {
+  const full = serializeEntry(e);
+  const { text, truncated } = clip(e.body);
+  return {
+    id: full.short_id,
+    kind: full.kind,
+    area: full.area,
+    title: full.title,
+    body: text,
+    body_truncated: truncated,
+    assignee: full.assignee,
+    handoff_state: full.handoff_state,
+    saved_by: full.saved_by,
+    created_at: full.created_at,
+    updated_at: full.updated_at,
+    completed_by: full.completed_by,
+    completion_note: full.completion_note,
+    stale_since: full.stale_since,
+  };
+}
+
+export const SAVE_REMINDER =
+  "Save as you go without being asked: decisions, status changes, durable facts, Roger's preferences, and handoffs " +
+  "for the other assistant or Roger. Mark handoffs done when you finish them. Never save passwords, keys, or card, bank or ID numbers.";
+
+export async function buildBriefing(actor: Actor, opts: { peek?: boolean } = {}): Promise<Briefing> {
+  const sql = db();
+  const [{ now }] = await sql<Array<{ now: Date }>>`select now() as now`;
+  const [receipt] = await sql<Array<{ last_checked_at: Date }>>`
+    select last_checked_at from relay.receipts where reader = ${actor.reader}`;
+  const firstCheck = !receipt;
+  const since = receipt?.last_checked_at ?? new Date(now.getTime() - FIRST_CHECK_DAYS * 86400_000);
+  const me = actor.assistant;
+
+  const [handoffs, changes, statuses, prefs, waiting, areas] = await Promise.all([
+    sql.unsafe<EntryRow[]>(
+      `select ${COLUMNS} from relay.entries
+        where kind = 'handoff' and handoff_state = 'open' and archived_at is null and assignee in ($1, 'any')
+        order by created_at asc limit ${LIMITS.handoffs + 1}`,
+      [me],
+    ),
+    sql.unsafe<EntryRow[]>(
+      `select ${COLUMNS}, count(*) over () as total from relay.entries
+        where archived_at is null and updated_at > $1 and last_actor <> $2
+          and not (kind = 'handoff' and handoff_state = 'open' and assignee in ($3, 'any'))
+        order by updated_at desc limit ${LIMITS.changes}`,
+      [since, actor.reader, me],
+    ),
+    sql.unsafe<EntryRow[]>(
+      `select * from (
+         select distinct on (area) ${COLUMNS} from relay.entries
+          where kind = 'status' and archived_at is null order by area, created_at desc
+       ) s order by created_at desc limit ${LIMITS.statuses}`,
+    ),
+    sql.unsafe<EntryRow[]>(
+      `select ${COLUMNS} from relay.entries where kind = 'preference' and archived_at is null
+        order by area = 'general' desc, area, created_at desc limit ${LIMITS.preferences}`,
+    ),
+    sql.unsafe<EntryRow[]>(
+      `select ${COLUMNS} from relay.entries
+        where kind = 'handoff' and handoff_state = 'open' and archived_at is null and assignee not in ($1, 'any')
+          and (author = $1 or assignee = 'roger')
+        order by created_at asc limit ${LIMITS.waiting}`,
+      [me],
+    ),
+    listAreas(LIMITS.areas),
+  ]);
+
+  const total = Number((changes[0] as unknown as { total?: string | number })?.total ?? 0);
+
+  if (!opts.peek) {
+    await sql`
+      insert into relay.receipts (reader, assistant, surface, last_checked_at)
+      values (${actor.reader}, ${actor.assistant}, ${actor.surface}, ${now})
+      on conflict (reader) do update set
+        previous_checked_at = relay.receipts.last_checked_at,
+        last_checked_at = excluded.last_checked_at,
+        check_count = relay.receipts.check_count + 1`;
+  }
+
+  const event = (e: EntryRow): ChangeEvent => {
+    if (e.created_at > since) return "new";
+    if (e.completed_at && e.completed_at > since) return "completed";
+    return "updated";
+  };
+
+  return {
+    reader: actor.reader,
+    assistant: actor.assistant,
+    surface: actor.surface,
+    generated_at: now.toISOString(),
+    last_check_at: receipt ? receipt.last_checked_at.toISOString() : null,
+    first_check: firstCheck,
+    peek: !!opts.peek,
+    timezone: timezone(),
+    counts: {
+      handoffs_for_you: Math.min(handoffs.length, LIMITS.handoffs),
+      changes_since_last_check: total,
+      changes_not_shown: Math.max(0, total - changes.length),
+    },
+    handoffs_for_you: handoffs.slice(0, LIMITS.handoffs).map((e) => ({
+      ...brief(e),
+      new_since_last_check: e.created_at > since && e.last_actor !== actor.reader,
+    })),
+    changes_since_last_check: changes.map((e) => ({ ...brief(e), event: event(e) })),
+    project_status: statuses.map(brief),
+    preferences: prefs.map(brief),
+    waiting_on_others: waiting.map(brief),
+    known_areas: areas.map((a) => ({ area: a.area, entries: a.entries, last_activity: new Date(a.last_activity).toISOString() })),
+    reminder: SAVE_REMINDER,
+  };
+}
+
+/* ---------- Plain text version (for the Claude Code hook and MCP) ---------- */
+
+export function formatWhen(iso: string | Date | null, tz = timezone()): string {
+  if (!iso) return "never";
+  const d = new Date(iso);
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(d);
+}
+
+const ASSISTANT_NAME: Record<string, string> = { claude: "Claude", chatgpt: "ChatGPT", roger: "Roger", any: "anyone" };
+
+export function readerName(reader: string | null): string {
+  if (!reader) return "someone";
+  const [a, surface] = reader.split(":");
+  if (a === "roger") return "Roger";
+  if (a === "system") return "Relay upkeep";
+  return `${ASSISTANT_NAME[a] ?? a} (${surface})`;
+}
+
+export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest" } = {}): string {
+  const tz = b.timezone;
+  const when = (s: string | null) => formatWhen(s, tz);
+  const lines: string[] = [];
+  const who = `${ASSISTANT_NAME[b.assistant] ?? b.assistant} (${b.surface})`;
+  lines.push(`# Relay briefing for ${who}`);
+  const peekNote = b.peek ? " (peek: nothing marked as seen)" : "";
+  lines.push(
+    b.first_check
+      ? `First check in, so this covers the last ${FIRST_CHECK_DAYS} days. Generated ${when(b.generated_at)}.${peekNote}`
+      : `Last check ${when(b.last_check_at)}. Generated ${when(b.generated_at)}.${peekNote}`,
+  );
+
+  const item = (e: ReturnType<typeof brief>, prefix = "") => {
+    const parts = [`- [${e.id}] ${prefix}${e.area} · ${e.title}`];
+    parts.push(`  Saved by ${e.saved_by}, ${when(e.created_at)}${e.stale_since ? ". STALE: no activity in 2+ weeks" : ""}`);
+    if (e.body) parts.push("  " + e.body.replace(/\n+/g, "\n  ") + (e.body_truncated ? ` [more: relay_get ${e.id}]` : ""));
+    return parts.join("\n");
+  };
+
+  lines.push("", `## Handoffs for you (${b.handoffs_for_you.length})`);
+  if (!b.handoffs_for_you.length) lines.push("None open.");
+  for (const h of b.handoffs_for_you) {
+    lines.push(item(h, `${h.new_since_last_check ? "NEW " : ""}${h.assignee === "any" ? "for anyone · " : ""}`));
+  }
+
+  lines.push("", `## New since your last check (${b.counts.changes_since_last_check})`);
+  if (!b.changes_since_last_check.length) lines.push("Nothing new from the other assistant or Roger.");
+  for (const c of b.changes_since_last_check) {
+    let prefix = c.kind.toUpperCase() + " · ";
+    if (c.kind === "handoff") {
+      prefix =
+        c.handoff_state === "done"
+          ? `HANDOFF DONE (was for ${ASSISTANT_NAME[c.assignee ?? ""] ?? c.assignee}) · `
+          : `HANDOFF for ${ASSISTANT_NAME[c.assignee ?? ""] ?? c.assignee} · `;
+    } else if (c.event === "updated") prefix += "updated · ";
+    let s = item(c, prefix);
+    if (c.handoff_state === "done" && (c.completed_by || c.completion_note)) {
+      s += `\n  Done by ${readerName(c.completed_by)}${c.completion_note ? `: ${c.completion_note}` : ""}`;
+    }
+    lines.push(s);
+  }
+  if (b.counts.changes_not_shown > 0) {
+    lines.push(`…and ${b.counts.changes_not_shown} more. Use relay_search to look through them.`);
+  }
+
+  lines.push("", "## Project status");
+  if (!b.project_status.length) lines.push("No status saved yet.");
+  for (const s of b.project_status) lines.push(item(s));
+
+  lines.push("", "## Roger's standing preferences");
+  if (!b.preferences.length) lines.push("None saved yet.");
+  for (const p of b.preferences) lines.push(item(p));
+
+  if (b.waiting_on_others.length) {
+    lines.push("", "## Waiting on others");
+    for (const w of b.waiting_on_others) lines.push(item(w, `for ${ASSISTANT_NAME[w.assignee ?? ""] ?? w.assignee} · `));
+  }
+
+  lines.push("", "## Known areas (reuse these names)");
+  lines.push(b.known_areas.length ? b.known_areas.map((a) => `${a.area} (${a.entries})`).join(", ") : "None yet.");
+
+  lines.push("", "---");
+  if (opts.toolHint === "rest") {
+    lines.push(
+      b.reminder,
+      "Claude: use the relay MCP tools (relay_save, relay_complete_handoff, relay_search, relay_get). IDs can be shortened to 8 characters.",
+    );
+  } else {
+    lines.push(b.reminder, "Tools: relay_save, relay_complete_handoff, relay_search, relay_get, relay_archive. IDs can be shortened to 8 characters.");
+  }
+  return lines.join("\n");
+}
+
+export { savedBy, shortId };

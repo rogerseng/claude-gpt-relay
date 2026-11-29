@@ -1,0 +1,61 @@
+{
+  "_readme": "Copy this file to seed/roger.json, fill in the [EDIT] parts, delete anything you don't want, then run: DATABASE_URL=\"...\" npm run seed. Entries that still contain [EDIT] are skipped. Each key must stay unique: running the seed again updates the entry with the same key instead of adding a copy.",
+  "entries": [
+    {
+      "key": "pref-writing-no-ai-dashes",
+      "kind": "preference",
+      "area": "general",
+      "title": "Don't use dashes that make writing look AI generated",
+      "body": "When writing anything for Roger (scripts, emails, posts, docs), avoid em dashes and dash-heavy phrasing that reads as AI written. Use commas, periods, colons or parentheses instead."
+    },
+    {
+      "key": "pref-tone",
+      "kind": "preference",
+      "area": "general",
+      "title": "[EDIT] How Roger likes answers and drafts written",
+      "body": "[EDIT] e.g. short and direct, plain language, no hype words, lead with the answer."
+    },
+    {
+      "key": "split-chatgpt-claude",
+      "kind": "preference",
+      "area": "general",
+      "title": "Who does what: Morgan (ChatGPT) vs Claude",
+      "body": "Morgan (ChatGPT): business, planning, brand deal emails, video ideas and scripts.\nClaude: code and app builds (Makado, Sengbot, Relay), long documents, research and anything in Claude Code.\nEither one can hand work to the other with a Relay handoff instead of Roger copying it over.\n[EDIT] adjust this split to how you actually use them, then remove this line."
+    },
+    {
+      "key": "rates-brand-deals",
+      "kind": "fact",
+      "area": "brand-deals",
+      "title": "[EDIT] Rate card for sponsored content",
+      "body": "[EDIT]\nDedicated YouTube video: $____\nYouTube integration (60 to 90 seconds): $____\nShort / Reel / TikTok: $____\nUsage rights: +__% per month\nExclusivity: +__%\nMinimum deal: $____"
+    },
+    {
+      "key": "pref-brand-deal-rules",
+      "kind": "preference",
+      "area": "brand-deals",
+      "title": "[EDIT] Brand deal rules",
+      "body": "[EDIT] e.g. categories Roger won't promote, payment terms (net 30), always ask for usage terms in writing, 50% upfront for first time brands."
+    },
+    {
+      "key": "cadence-posting",
+      "kind": "fact",
+      "area": "youtube",
+      "title": "[EDIT] Posting cadence",
+      "body": "[EDIT]\nLong form YouTube: __ per week, on ____\nShorts: __ per week\nOther platforms: ____"
+    },
+    {
+      "key": "status-makado",
+      "kind": "status",
+      "area": "makado",
+      "title": "[EDIT] Where Makado stands right now",
+      "body": "[EDIT] Current phase, next milestone, target date."
+    },
+    {
+      "key": "status-warmread",
+      "kind": "status",
+      "area": "warmread",
+      "title": "[EDIT] Where WarmRead stands right now",
+      "body": "[EDIT] Current phase, next milestone, target date."
+    }
+  ]
+}
