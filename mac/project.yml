@@ -1,0 +1,50 @@
+name: Relay
+options:
+  bundleIdPrefix: com.rogerseng
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: 7L947T2X7R
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  Relay:
+    type: application
+    platform: macOS
+    sources:
+      - path: Relay
+      - path: Shared
+    dependencies:
+      - target: RelayWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rogerseng.Relay
+        PRODUCT_NAME: Relay
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Relay/Relay.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Relay
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+  RelayWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: RelayWidget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rogerseng.Relay.Widget
+        PRODUCT_NAME: RelayWidget
+        CODE_SIGN_ENTITLEMENTS: RelayWidget/RelayWidget.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Relay
+    info:
+      path: RelayWidget/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

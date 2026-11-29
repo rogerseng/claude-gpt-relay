@@ -17,7 +17,9 @@
     "secrets": "node scripts/secrets.mjs",
     "seed": "node scripts/seed.mjs",
     "migrate": "node scripts/migrate.mjs",
-    "test:e2e": "node scripts/e2e-test.mjs"
+    "test:e2e": "node scripts/e2e-test.mjs",
+    "widget:config": "node scripts/widget-config.mjs",
+    "widget:build": "node scripts/widget-config.mjs && cd mac && xcodegen generate && xcodebuild -project Relay.xcodeproj -scheme Relay -configuration Release -derivedDataPath build -allowProvisioningUpdates build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

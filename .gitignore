@@ -11,3 +11,9 @@ seed/roger.json
 .DS_Store
 npm-debug.log*
 relay-connect.md
+
+# Mac widget
+mac/Shared/RelayConfig.plist
+mac/build/
+mac/Relay.xcodeproj/
+mac/RelayWidget/Info.plist
