@@ -37,24 +37,39 @@ The one thing no tool can force is an assistant deciding something is worth savi
 
 1. Create a new Supabase project (the free plan is fine). Save the database password it gives you.
 2. Open **SQL Editor**, paste all of `supabase/migrations/0001_relay.sql`, and click **Run**.
-3. Click **Connect** at the top of the project and copy the **Transaction pooler** connection string (port 6543). Put your database password in it and add `?sslmode=require` to the end. That's your `DATABASE_URL`.
+3. Click **Connect** at the top of the project and copy the **Transaction pooler** connection string (port 6543). Put your database password in it and add `?sslmode=require` to the end. That's your `DATABASE_URL`. (`npm run setup` in the next step adds `?sslmode=require` for you if you forget.)
 
-### 2. Secrets
+### 2. Database tables, secrets and your connection sheet
+
+On your computer, in this folder (you need Node.js 20 or newer):
 
 ```bash
 npm install
-npm run secrets
+npm run setup
 ```
 
-This prints four values: `RELAY_CLAUDE_TOKEN`, `RELAY_CHATGPT_TOKEN`, `RELAY_DASHBOARD_PASSWORD` and `CRON_SECRET`. Save them in your password manager.
+Paste your `DATABASE_URL` when it asks, and press Enter to accept `https://relay.sengbot.com` as Relay's address (or type a different one). The setup:
+
+- creates Relay's tables in Supabase (so you can skip the SQL Editor step above if you like)
+- generates `RELAY_CLAUDE_TOKEN`, `RELAY_CHATGPT_TOKEN`, `RELAY_DASHBOARD_PASSWORD` and `CRON_SECRET`
+- saves everything to `.env.local`
+- writes `relay-connect.md`: every URL, token and command for the steps below, already filled in
+
+Save the four secrets in your password manager, then you can delete `relay-connect.md` (running `npm run setup` again rewrites it and never changes existing secrets). Both files are in `.gitignore`.
+
+Prefer to do it by hand? `npm run secrets` just prints four new secrets.
 
 ### 3. Deploy (Vercel)
 
-1. Push this folder to a **private** GitHub repo.
+1. Make sure the GitHub repo is **private**.
 2. In Vercel, **Add New > Project** and import the repo. Next.js is detected automatically.
-3. Under **Environment Variables**, add `DATABASE_URL`, the four secrets, and `RELAY_TIMEZONE=America/Denver`.
-4. Deploy. Then open `https://YOUR-RELAY.vercel.app/api/health`. It should say `"ok": true`.
-5. Open `https://YOUR-RELAY.vercel.app` and sign in with your dashboard password.
+3. Under **Environment Variables**, paste the block from section 1 of `relay-connect.md` into the first Key box. Vercel splits it into separate variables (`DATABASE_URL`, the four secrets, `RELAY_TIMEZONE=America/Denver` and `RELAY_PUBLIC_URL`).
+4. Deploy.
+5. Add your domain: **Settings > Domains > Add** and enter `relay.sengbot.com`. Vercel shows a DNS record (usually a CNAME named `relay`). Add exactly that where sengbot.com's DNS is managed. It usually goes live within minutes, and Vercel sets up HTTPS on its own.
+6. Open `https://relay.sengbot.com/api/health`. It should say `"ok": true`.
+7. Open `https://relay.sengbot.com` and sign in with your dashboard password.
+
+Until the domain is live you can use the `*.vercel.app` address Vercel gives you; just come back and use `relay.sengbot.com` when connecting the assistants, so you don't have to reconnect them later.
 
 The nightly job in `vercel.json` is picked up automatically. Vercel sends `CRON_SECRET` with each run. Vercel cron runs on UTC, so `vercel.json` schedules it at 08:00 and 09:00 UTC and only the run that lands on 2 AM Mountain does the work. That keeps it at 2 AM through daylight saving changes.
 
@@ -78,27 +93,37 @@ It's safe to run twice: each entry has a key, and running again updates it inste
 
 ### 5. Connect the Claude app
 
-Follow `integrations/claude/standing-instructions.md`. Short version: Settings > Connectors > Add custom connector, URL `https://YOUR-RELAY.vercel.app/mcp/YOUR_RELAY_CLAUDE_TOKEN`, then choose Always allow for the Relay tools.
+Follow `integrations/claude/standing-instructions.md`. Short version: Settings > Connectors > Add custom connector, URL `https://relay.sengbot.com/mcp/YOUR_RELAY_CLAUDE_TOKEN`, then choose Always allow for the Relay tools.
 
 ### 6. Connect Claude Code
 
-```bash
-# The MCP tools (save, search, complete handoffs)
-claude mcp add --transport http --scope user relay "https://YOUR-RELAY.vercel.app/mcp/YOUR_RELAY_CLAUDE_TOKEN?surface=code"
+On the computer where you use Claude Code, in this folder (with the `.env.local` from step 2):
 
-# The session start hook (automatic briefing)
+```bash
+npm run connect:claude-code
+```
+
+That adds the relay MCP server, installs the session start hook and its config (`~/.config/relay/env`), merges the hook and tool permissions into `~/.claude/settings.json` (keeping a backup as `settings.json.before-relay`), and adds the Relay section to `~/.claude/CLAUDE.md`. It's safe to run again. Start a new Claude Code session: the briefing shows up on its own.
+
+<details>
+<summary>Doing it by hand instead</summary>
+
+```bash
+claude mcp add --transport http --scope user relay "https://relay.sengbot.com/mcp/YOUR_RELAY_CLAUDE_TOKEN?surface=code"
 mkdir -p ~/.claude/hooks ~/.config/relay
 cp integrations/claude-code/relay-briefing.sh ~/.claude/hooks/
 chmod +x ~/.claude/hooks/relay-briefing.sh
-printf 'RELAY_URL=https://YOUR-RELAY.vercel.app\nRELAY_CLAUDE_TOKEN=YOUR_RELAY_CLAUDE_TOKEN\n' > ~/.config/relay/env
+printf 'RELAY_URL=https://relay.sengbot.com\nRELAY_CLAUDE_TOKEN=YOUR_RELAY_CLAUDE_TOKEN\n' > ~/.config/relay/env
 chmod 600 ~/.config/relay/env
 ```
 
-Then merge `integrations/claude-code/settings.snippet.json` into `~/.claude/settings.json` (it adds the hook and pre-approves the Relay tools), and add `integrations/claude-code/CLAUDE.snippet.md` to `~/.claude/CLAUDE.md`. Start a new Claude Code session: the briefing shows up on its own.
+Then merge `integrations/claude-code/settings.snippet.json` into `~/.claude/settings.json`, and add `integrations/claude-code/CLAUDE.snippet.md` to `~/.claude/CLAUDE.md`.
+
+</details>
 
 ### 7. Connect ChatGPT
 
-Follow `integrations/chatgpt/gpt-instructions.md` to create the **Morgan** custom GPT with Relay actions. Use the Bearer token `RELAY_CHATGPT_TOKEN`, and import the schema from `https://YOUR-RELAY.vercel.app/api/v1/openapi.json`. Keep it shared as Only me.
+Follow `integrations/chatgpt/gpt-instructions.md` to create the **Morgan** custom GPT with Relay actions. Use the Bearer token `RELAY_CHATGPT_TOKEN`, and import the schema from `https://relay.sengbot.com/api/v1/openapi.json`. Keep it shared as Only me.
 
 Use Morgan for your business, planning and script chats. Regular ChatGPT chats can't reach Relay.
 
@@ -110,7 +135,7 @@ Use Morgan for your business, planning and script chats. Regular ChatGPT chats c
 
 ## Security
 
-- Each assistant has its own token, so Relay always knows who saved what, and you can revoke one without touching the other. To rotate one, run `npm run secrets`, update the variable in Vercel, redeploy, and update the connector, GPT or `~/.config/relay/env`.
+- Each assistant has its own token, so Relay always knows who saved what, and you can revoke one without touching the other. To rotate one, delete it from `.env.local`, run `npm run setup` to make a new one, update the variable in Vercel, redeploy, and update the connector, the GPT, or Claude Code (`npm run connect:claude-code`).
 - The Claude connector URL contains the token. Treat the whole URL like a password.
 - Tables live in a private `relay` schema with row level security on, so Supabase's public API can't reach them.
 - Relay tells both assistants never to save passwords, keys, or card, bank or government ID numbers, and refuses saves that look like they contain one.
@@ -139,7 +164,7 @@ Also: `GET /api/health` (no token), `GET /api/v1/openapi.json` (no token), and `
 
 **Surfaces** give each place an assistant runs its own read receipt. The Claude token defaults to `app`, the ChatGPT token to `morgan`, and Claude Code uses `?surface=code`.
 
-**Optional environment variables:** `RELAY_UPKEEP_HOUR` (local hour for upkeep, default 2; change the `vercel.json` schedules to match) and `RELAY_PUBLIC_URL` (the URL used in the OpenAPI schema, if auto detection picks the wrong one).
+**Optional environment variables:** `RELAY_UPKEEP_HOUR` (local hour for upkeep, default 2; change the `vercel.json` schedules to match) and `RELAY_PUBLIC_URL` (Relay's public address, `https://relay.sengbot.com`; used in the OpenAPI schema and by the setup scripts).
 
 ## Local development
 

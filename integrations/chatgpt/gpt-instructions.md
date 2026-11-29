@@ -19,8 +19,8 @@ Custom GPTs are the only way for ChatGPT to call Relay on its own, so Relay live
 
 1. At the bottom of Configure, click **Create new action**.
 2. **Authentication:** choose **API Key**, then **Auth Type: Bearer**, and paste your `RELAY_CHATGPT_TOKEN`. Save.
-3. **Schema:** click **Import from URL** and enter `https://YOUR-RELAY.vercel.app/api/v1/openapi.json`. You should see six actions: getBriefing, saveEntry, searchEntries, getEntry, archiveEntry, completeHandoff.
-4. **Privacy policy:** `https://YOUR-RELAY.vercel.app/privacy`
+3. **Schema:** click **Import from URL** and enter `https://relay.sengbot.com/api/v1/openapi.json`. You should see six actions: getBriefing, saveEntry, searchEntries, getEntry, archiveEntry, completeHandoff.
+4. **Privacy policy:** `https://relay.sengbot.com/privacy`
 5. Click **Test** next to getBriefing. Approve it with **Always allow**.
 
 ## 3. Save and keep it private

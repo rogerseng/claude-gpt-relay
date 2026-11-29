@@ -10,3 +10,4 @@ next-env.d.ts
 seed/roger.json
 .DS_Store
 npm-debug.log*
+relay-connect.md

@@ -12,6 +12,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "setup": "node scripts/setup.mjs",
+    "connect:claude-code": "node scripts/connect-claude-code.mjs",
     "secrets": "node scripts/secrets.mjs",
     "seed": "node scripts/seed.mjs",
     "migrate": "node scripts/migrate.mjs",

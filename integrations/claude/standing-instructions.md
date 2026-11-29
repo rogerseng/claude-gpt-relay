@@ -6,7 +6,7 @@ This works in Claude on the web, desktop and mobile. Connectors you add on the w
 
 1. Open **Settings > Connectors** and click **Add custom connector**.
 2. Name: `Relay`
-3. URL: `https://YOUR-RELAY.vercel.app/mcp/YOUR_RELAY_CLAUDE_TOKEN`
+3. URL: `https://relay.sengbot.com/mcp/YOUR_RELAY_CLAUDE_TOKEN`
 4. Leave the OAuth fields empty and click **Add**.
 
 The token in the URL is the password. Don't paste the URL anywhere you wouldn't paste a password.
