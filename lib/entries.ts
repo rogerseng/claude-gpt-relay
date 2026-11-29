@@ -46,7 +46,8 @@ export function shortId(id: string): string {
 export function savedBy(e: Pick<EntryRow, "author" | "surface">): string {
   if (e.author === "roger") return "Roger";
   if (e.author === "system") return "Relay upkeep";
-  const name = e.author === "claude" ? "Claude" : "ChatGPT";
+  if (e.author === "chatgpt" && e.surface === "jarvis") return "Jarvis";
+  const name = e.author === "claude" ? "Jean Claude" : "Jarvis";
   return `${name} (${e.surface})`;
 }
 

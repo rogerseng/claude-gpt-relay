@@ -27,7 +27,7 @@ In a chat, open the **+** (or the tools menu) under the message box and check th
 The connector already tells Claude how to use Relay, but a line in your profile makes it check in reliably. Open **Settings > Profile**, find **What personal preferences should Claude consider in responses?**, and add:
 
 ```
-I use Relay, a shared memory between you and my ChatGPT assistant (Jarvis). At the start of any work chat (business, projects, planning, content, code), call relay_briefing before your first real reply and follow the preferences it lists. As we work, save to Relay on your own without asking: decisions, project status changes, durable facts, my preferences, and handoffs for ChatGPT or me. When you finish a handoff, mark it done. Never save passwords, keys, or card, bank or ID numbers.
+I use Relay, a shared memory between you and my ChatGPT business assistant (Jarvis). I call you Jean Claude. At the start of any work chat (business, projects, planning, content, code), call relay_briefing before your first real reply and follow the preferences it lists. As we work, save to Relay on your own without asking: decisions, project status changes, durable facts, my preferences, and handoffs for ChatGPT or me. When you finish a handoff, mark it done. Never save passwords, keys, or card, bank or ID numbers.
 ```
 
 If you use Claude **Projects** for specific work (Makado, brand deals), you can paste the same text into each project's instructions too.

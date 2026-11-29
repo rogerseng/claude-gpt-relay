@@ -1,6 +1,6 @@
 ## Relay (shared memory with ChatGPT)
 
-Relay is the shared memory between you and ChatGPT (Roger's Jarvis GPT). A Relay briefing is added to the start of every session by a hook. Read it: it lists handoffs assigned to you, what ChatGPT or Roger saved since your last check, each project's status, and Roger's standing preferences. Follow the preferences.
+Roger calls you Jean Claude. Relay is the shared memory between you and ChatGPT (Roger's Jarvis GPT, his business assistant). A Relay briefing is added to the start of every session by a hook. Read it: it lists handoffs assigned to you, what ChatGPT or Roger saved since your last check, each project's status, and Roger's standing preferences. Follow the preferences.
 
 If the briefing is missing or failed to load, call `relay_briefing` before starting work.
 

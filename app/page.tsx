@@ -10,15 +10,15 @@ type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
 
 const READER_LABEL: Record<string, string> = {
-  "claude:app": "Claude app",
-  "claude:code": "Claude Code",
+  "claude:app": "Jean Claude (Claude app)",
+  "claude:code": "Jean Claude (Claude Code)",
   "chatgpt:jarvis": "Jarvis (ChatGPT)",
 };
 
 function readerLabel(reader: string) {
   if (READER_LABEL[reader]) return READER_LABEL[reader];
   const [a, s] = reader.split(":");
-  return `${a === "claude" ? "Claude" : a === "chatgpt" ? "ChatGPT" : a} (${s})`;
+  return `${a === "claude" ? "Jean Claude" : a === "chatgpt" ? "Jarvis" : a} (${s})`;
 }
 
 function actorLabel(actor: string | null) {
