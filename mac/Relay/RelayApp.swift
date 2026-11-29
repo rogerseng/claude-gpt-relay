@@ -31,7 +31,7 @@ struct StatusWindow: View {
 
             if let feed {
                 VerdictLine(connections: feed.connections)
-                ConnectionDiagram(connections: feed.connections, characterSize: 70, logoSize: 56)
+                ConnectionDiagram(connections: feed.connections, characterSize: 70, logoSize: 56, animated: true)
                     .frame(height: 210)
                     .padding(.vertical, 4)
                 Text(feed.waiting.isEmpty ? "Nothing waiting on anyone." : "\(feed.waiting.count) to do waiting.")

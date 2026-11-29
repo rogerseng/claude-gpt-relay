@@ -47,8 +47,20 @@ struct ConnectionDiagram: View {
     var characterSize: CGFloat = 46
     var logoSize: CGFloat = 40
     var showLabels = true
+    /// Moving dashes along connected wires. Only works in the app window; widgets can't animate.
+    var animated = false
 
     var body: some View {
+        if animated {
+            TimelineView(.animation) { t in
+                diagram(phase: CGFloat(t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)) * -24)
+            }
+        } else {
+            diagram(phase: 0)
+        }
+    }
+
+    private func diagram(phase: CGFloat) -> some View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
@@ -77,7 +89,12 @@ struct ConnectionDiagram: View {
                     } else {
                         let col = c.state == "live" ? Color.relayOK : Color.relayWarn
                         path.stroke(col.opacity(0.28), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                        path.stroke(col, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: c.state == "live" ? [] : [6, 5]))
+                        if c.state == "live" && animated {
+                            path.stroke(col, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: [12, 12], dashPhase: phase))
+                                .shadow(color: col.opacity(0.7), radius: 4)
+                        } else {
+                            path.stroke(col, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: c.state == "live" ? [] : [6, 5]))
+                        }
                     }
                 }
 
