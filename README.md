@@ -5,7 +5,7 @@
 One shared memory for Claude and ChatGPT, so they stay up to date with each other without you copying anything between them.
 
 ```
- Claude app ─┐                                   ┌─ ChatGPT (Morgan GPT)
+ Claude app ─┐                                   ┌─ ChatGPT (Jarvis GPT)
  Claude Code ┼── MCP ──►  Relay on Vercel  ◄── Actions ──┘
              │            + Supabase Postgres
              └─ hook ──►  (briefing at every session start)
@@ -25,7 +25,7 @@ Each assistant keeps its own read receipt, so a briefing only shows what's new t
 |---|---|---|
 | Claude Code | Session start hook pulls the briefing into context | Fully automatic, every session |
 | Claude app | Relay connector tells Claude to check in at the start of work chats and save as it goes | Automatic once the tools are set to Always allow |
-| ChatGPT | The Morgan GPT calls getBriefing before its first reply and saves as it goes | Automatic inside Morgan chats (regular ChatGPT chats don't have Relay) |
+| ChatGPT | The Jarvis GPT calls getBriefing before its first reply and saves as it goes | Automatic inside Jarvis chats (regular ChatGPT chats don't have Relay) |
 | Nightly upkeep | Archives finished handoffs after 30 days, removes exact duplicates, trims old status history, flags stale handoffs | Runs every night at 2 AM Mountain |
 | Dashboard | See everything both assistants saved, add notes for both, mark handoffs done, archive mistakes | Whenever you open it |
 
@@ -123,15 +123,15 @@ Then merge `integrations/claude-code/settings.snippet.json` into `~/.claude/sett
 
 ### 7. Connect ChatGPT
 
-Follow `integrations/chatgpt/gpt-instructions.md` to create the **Morgan** custom GPT with Relay actions. Use the Bearer token `RELAY_CHATGPT_TOKEN`, and import the schema from `https://relay.sengbot.com/api/v1/openapi.json`. Keep it shared as Only me.
+Follow `integrations/chatgpt/gpt-instructions.md` to create the **Jarvis** custom GPT with Relay actions. Use the Bearer token `RELAY_CHATGPT_TOKEN`, and import the schema from `https://relay.sengbot.com/api/v1/openapi.json`. Keep it shared as Only me.
 
-Use Morgan for your business, planning and script chats. Regular ChatGPT chats can't reach Relay.
+Use Jarvis for your business, planning and script chats. Regular ChatGPT chats can't reach Relay.
 
 ### 8. Try it
 
-1. In Morgan: "We're moving the Makado beta to January. Have Claude update the launch checklist."
+1. In Jarvis: "We're moving the Makado beta to January. Have Claude update the launch checklist."
 2. In Claude Code: start a session. The briefing shows the decision and the handoff.
-3. Finish the work, and Claude marks the handoff done. Morgan sees that in its next briefing.
+3. Finish the work, and Claude marks the handoff done. Jarvis sees that in its next briefing.
 
 ## Security
 
@@ -162,7 +162,7 @@ Also: `GET /api/health` (no token), `GET /api/v1/openapi.json` (no token), and `
 
 **Areas** are lowercase slugs like `makado`, `brand-deals`, `youtube`, `warmread`. Briefings list the known areas so both assistants reuse the same names.
 
-**Surfaces** give each place an assistant runs its own read receipt. The Claude token defaults to `app`, the ChatGPT token to `morgan`, and Claude Code uses `?surface=code`.
+**Surfaces** give each place an assistant runs its own read receipt. The Claude token defaults to `app`, the ChatGPT token to `jarvis`, and Claude Code uses `?surface=code`.
 
 **Optional environment variables:** `RELAY_UPKEEP_HOUR` (local hour for upkeep, default 2; change the `vercel.json` schedules to match) and `RELAY_PUBLIC_URL` (Relay's public address, `https://relay.sengbot.com`; used in the OpenAPI schema and by the setup scripts).
 

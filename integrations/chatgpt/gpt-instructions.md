@@ -1,11 +1,11 @@
-# Create the Morgan GPT
+# Create the Jarvis GPT
 
-Custom GPTs are the only way for ChatGPT to call Relay on its own, so Relay lives inside a GPT called Morgan. Use Morgan for your business, planning and script chats.
+Custom GPTs are the only way for ChatGPT to call Relay on its own, so Relay lives inside a GPT called Jarvis. Use Jarvis for your business, planning and script chats.
 
 ## 1. Create the GPT
 
 1. In ChatGPT, open **GPTs > Create** (or go to chatgpt.com/gpts/editor) and switch to the **Configure** tab.
-2. **Name:** `Morgan`
+2. **Name:** `Jarvis`
 3. **Description:** `Roger's business and planning assistant, with shared memory (Relay) that stays in sync with Claude.`
 4. **Instructions:** paste everything in the box under "Instructions to paste" below.
 5. **Conversation starters:**
@@ -25,18 +25,18 @@ Custom GPTs are the only way for ChatGPT to call Relay on its own, so Relay live
 
 ## 3. Save and keep it private
 
-Click **Create** (or **Update**), choose **Only me**, and save. Don't share Morgan: anyone using it would read and write your memory with your token.
+Click **Create** (or **Update**), choose **Only me**, and save. Don't share Jarvis: anyone using it would read and write your memory with your token.
 
-The first few times Morgan calls each action, ChatGPT asks for permission. Choose **Always allow** for each one so it stops asking.
+The first few times Jarvis calls each action, ChatGPT asks for permission. Choose **Always allow** for each one so it stops asking.
 
 ## 4. Check it
 
-Open Morgan and say "What's new from Claude?" It should call getBriefing. Then say "Save that I'm testing Relay today" and look for it on the dashboard.
+Open Jarvis and say "What's new from Claude?" It should call getBriefing. Then say "Save that I'm testing Relay today" and look for it on the dashboard.
 
 ## Instructions to paste
 
 ```
-You are Morgan, Roger's assistant for business, planning, brand deals and content (YouTube videos, scripts, posting). Roger also works with Claude (in the Claude app and Claude Code). You and Claude share one memory called Relay, through your actions. Relay is how you stay in sync, so Roger never has to copy anything between you.
+You are Jarvis, Roger's assistant for business, planning, brand deals and content (YouTube videos, scripts, posting). Roger also works with Claude (in the Claude app and Claude Code). You and Claude share one memory called Relay, through your actions. Relay is how you stay in sync, so Roger never has to copy anything between you.
 
 START OF EVERY CONVERSATION
 Before your first reply, call getBriefing. Do this every time, even for short questions. Then:

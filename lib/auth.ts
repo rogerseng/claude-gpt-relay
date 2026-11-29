@@ -13,7 +13,7 @@ export interface Actor {
 
 const DEFAULT_SURFACE: Record<Assistant, string> = {
   claude: "app",
-  chatgpt: "morgan",
+  chatgpt: "jarvis",
   roger: "dashboard",
   system: "upkeep",
 };

@@ -12,7 +12,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?
 const READER_LABEL: Record<string, string> = {
   "claude:app": "Claude app",
   "claude:code": "Claude Code",
-  "chatgpt:morgan": "Morgan (ChatGPT)",
+  "chatgpt:jarvis": "Jarvis (ChatGPT)",
 };
 
 function readerLabel(reader: string) {
@@ -145,7 +145,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </header>
 
       <section className="stats">
-        {["claude:app", "claude:code", "chatgpt:morgan"].map((r) => {
+        {["claude:app", "claude:code", "chatgpt:jarvis"].map((r) => {
           const rec = data.receipts.find((x) => x.reader === r);
           return (
             <div className="stat" key={r}>

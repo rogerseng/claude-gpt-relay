@@ -166,7 +166,7 @@ npm run connect:claude-code
 
 That adds the MCP server, the session start hook, the settings and the CLAUDE.md section in one go.
 
-## 5. Morgan GPT (ChatGPT)
+## 5. Jarvis GPT (ChatGPT)
 
 Follow integrations/chatgpt/gpt-instructions.md, using:
 

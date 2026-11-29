@@ -19,8 +19,8 @@
       "key": "split-chatgpt-claude",
       "kind": "preference",
       "area": "general",
-      "title": "Who does what: Morgan (ChatGPT) vs Claude",
-      "body": "Morgan (ChatGPT): business, planning, brand deal emails, video ideas and scripts.\nClaude: code and app builds (Makado, Sengbot, Relay), long documents, research and anything in Claude Code.\nEither one can hand work to the other with a Relay handoff instead of Roger copying it over.\n[EDIT] adjust this split to how you actually use them, then remove this line."
+      "title": "Who does what: Jarvis (ChatGPT) vs Claude",
+      "body": "Jarvis (ChatGPT): business, planning, brand deal emails, video ideas and scripts.\nClaude: code and app builds (Makado, Sengbot, Relay), long documents, research and anything in Claude Code.\nEither one can hand work to the other with a Relay handoff instead of Roger copying it over.\n[EDIT] adjust this split to how you actually use them, then remove this line."
     },
     {
       "key": "rates-brand-deals",

@@ -18,7 +18,7 @@ import {
 import { RelayError } from "./errors";
 import { formatWhen, readerName } from "./briefing";
 
-export const MCP_INSTRUCTIONS = `Relay is the shared memory between you (Claude) and ChatGPT (Roger's "Morgan" GPT). Roger uses both, and Relay keeps you up to date with each other so he never has to copy anything between you.
+export const MCP_INSTRUCTIONS = `Relay is the shared memory between you (Claude) and ChatGPT (Roger's "Jarvis" GPT). Roger uses both, and Relay keeps you up to date with each other so he never has to copy anything between you.
 
 1. Check in first. At the start of any work conversation (business, a project, planning, content, code), call relay_briefing before your first substantive reply. It shows handoffs assigned to you, what ChatGPT or Roger saved since your last check, each project's status, and Roger's standing preferences. Follow the preferences. Skip it only for quick, unrelated questions.
 

@@ -106,7 +106,7 @@ await check("REST with a wrong token is refused", async () => {
 
 await check("ChatGPT's first briefing is a first check", async () => {
   const r = await api("GET", "/api/v1/briefing?peek=true");
-  assert(r.status === 200 && r.json.first_check === true && r.json.reader === "chatgpt:morgan", r.text);
+  assert(r.status === 200 && r.json.first_check === true && r.json.reader === "chatgpt:jarvis", r.text);
 });
 
 /* ---------- ChatGPT saves ---------- */
@@ -255,7 +255,7 @@ await check("relay_save refuses a secret", async () => {
 
 /* ---------- ChatGPT sees Claude's work ---------- */
 
-await check("Morgan's briefing shows Claude's status and the finished handoff", async () => {
+await check("Jarvis's briefing shows Claude's status and the finished handoff", async () => {
   const r = await api("GET", "/api/v1/briefing?peek=true");
   const changes = r.json.changes_since_last_check;
   assert(changes.some((c) => c.title === T.status && c.event === "new"), "status missing");
@@ -269,14 +269,14 @@ await check("peek does not move the read receipt", async () => {
   assert(r.json.first_check === true && r.json.changes_since_last_check.length > 0, r.text.slice(0, 200));
 });
 
-await check("after a real check, Morgan has nothing new", async () => {
+await check("after a real check, Jarvis has nothing new", async () => {
   await api("GET", "/api/v1/briefing");
   const r = await api("GET", "/api/v1/briefing");
   assert(r.json.first_check === false && r.json.counts.changes_since_last_check === 0, JSON.stringify(r.json.counts));
 });
 
-await check("Morgan's own saves don't show up as new to Morgan", async () => {
-  await api("POST", "/api/v1/entries", { body: { kind: "note", area: "makado", title: `Morgan note (${RUN})` } });
+await check("Jarvis's own saves don't show up as new to Jarvis", async () => {
+  await api("POST", "/api/v1/entries", { body: { kind: "note", area: "makado", title: `Jarvis note (${RUN})` } });
   const r = await api("GET", "/api/v1/briefing?peek=true");
   assert(r.json.counts.changes_since_last_check === 0, JSON.stringify(r.json.counts));
 });
@@ -380,7 +380,7 @@ await check("signing in shows what both assistants saved", async () => {
   const html = await page.text();
   assert(page.status === 200, `got ${page.status}`);
   assert(html.includes(T.decision.replace("(", "(")) || html.includes("Makado beta moves to January"), "decision missing");
-  assert(html.includes("Claude (code)") && html.includes("ChatGPT (morgan)"), "authors missing");
+  assert(html.includes("Claude (code)") && html.includes("ChatGPT (jarvis)"), "authors missing");
 });
 
 await code?.close();

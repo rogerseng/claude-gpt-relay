@@ -21,7 +21,7 @@ create table if not exists relay.entries (
   completion_note  text,
   stale_since      timestamptz,
 
-  -- Who saved it, and who touched it last (e.g. "claude:code", "chatgpt:morgan", "roger:dashboard")
+  -- Who saved it, and who touched it last (e.g. "claude:code", "chatgpt:jarvis", "roger:dashboard")
   author           text not null check (author in ('claude', 'chatgpt', 'roger', 'system')),
   surface          text not null default 'default',
   last_actor       text not null,
@@ -55,7 +55,7 @@ create index if not exists entries_area_idx     on relay.entries (area, kind, cr
 create index if not exists entries_open_handoffs_idx on relay.entries (assignee, created_at)
   where kind = 'handoff' and handoff_state = 'open' and archived_at is null;
 
--- One read receipt per assistant surface ("claude:app", "claude:code", "chatgpt:morgan").
+-- One read receipt per assistant surface ("claude:app", "claude:code", "chatgpt:jarvis").
 create table if not exists relay.receipts (
   reader               text primary key,
   assistant            text not null,
