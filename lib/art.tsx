@@ -8,20 +8,18 @@ export function RelayLogo({ size = 48, className, title = "Relay" }: P) {
     <svg viewBox="0 0 64 64" width={size} height={size} className={className} role="img" aria-label={title}>
       <defs>
         <linearGradient id="rl-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#e07a5f" />
-          <stop offset="1" stopColor="#b8452f" />
+          <stop offset="0" stopColor="#d6f97a" />
+          <stop offset="0.55" stopColor="#a8ea5a" />
+          <stop offset="1" stopColor="#6fdcbc" />
         </linearGradient>
       </defs>
-      <rect x="0" y="0" width="64" height="64" rx="15" fill="url(#rl-bg)" />
-      {/* open notebook */}
-      <path d="M12 22c6-3 13-3 20 1v25c-7-4-14-4-20-1z" fill="#f6f3ee" />
-      <path d="M52 22c-6-3-13-3-20 1v25c7-4 14-4 20-1z" fill="#efe7da" />
-      <path d="M32 23v25" stroke="#c8553d" strokeOpacity=".35" strokeWidth="1.2" />
-      {/* the relay: two voices joined by an arc */}
-      <path d="M21 30c3-11 19-11 22 0" fill="none" stroke="#f6f3ee" strokeWidth="3.2" strokeLinecap="round" />
-      <circle cx="21" cy="32" r="5" fill="#10a37f" stroke="#f6f3ee" strokeWidth="2" />
-      <circle cx="43" cy="32" r="5" fill="#c8553d" stroke="#f6f3ee" strokeWidth="2" />
-      <path d="M17 40h8M17 44h6M39 40h8M41 44h6" stroke="#c9bba5" strokeWidth="1.6" strokeLinecap="round" />
+      <rect x="0" y="0" width="64" height="64" rx="18" fill="url(#rl-bg)" />
+      {/* two linked rings: two assistants sharing one notebook */}
+      <circle cx="24" cy="32" r="11" fill="none" stroke="#12140f" strokeWidth="5" />
+      <circle cx="40" cy="32" r="11" fill="none" stroke="#12140f" strokeWidth="5" />
+      <path d="M32 24.6a11 11 0 0 1 0 14.8" fill="none" stroke="#d6f97a" strokeWidth="5" strokeLinecap="round" />
+      <circle cx="24" cy="32" r="3.2" fill="#12140f" />
+      <circle cx="40" cy="32" r="3.2" fill="#12140f" />
     </svg>
   );
 }

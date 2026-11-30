@@ -46,8 +46,13 @@ struct RelayWidgetView: View {
             }
         }
         .widgetURL(RelayConfig.baseURL)
+        .environment(\.colorScheme, .dark)
+        .foregroundStyle(.white)
         .containerBackground(for: .widget) {
-            LinearGradient(colors: [Color.cody.opacity(0.10), Color.jarvis.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            ZStack {
+                Color.relayBG
+                RadialGradient(colors: [Color.relayOK.opacity(0.16), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)
+            }
         }
     }
 
@@ -69,10 +74,7 @@ struct RelayWidgetView: View {
             ForEach(feed.connections) { c in
                 HStack(spacing: 7) {
                     CharacterBadge(c: c, size: 26)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(c.name).font(.system(size: 11, weight: .bold))
-                        Text(c.where).font(.system(size: 9)).foregroundStyle(.secondary)
-                    }
+                    Text(c.label).font(.system(size: 11, weight: .bold)).lineLimit(1)
                     Spacer(minLength: 0)
                     StatePill(c: c, compact: true)
                 }
@@ -107,10 +109,10 @@ struct RelayWidgetView: View {
             Text("Latest saved").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
             ForEach(feed.recent.prefix(3)) { item in
                 HStack(spacing: 6) {
-                    Circle().fill(item.who == "chatgpt" ? Color.jarvis : item.who == "claude" ? Color.cody : Color.secondary).frame(width: 7, height: 7)
+                    Circle().fill(item.who == "chatgpt" ? Color.jarvis : item.who == "claude" ? Color.cody : Color(red: 0.37, green: 0.82, blue: 0.9)).frame(width: 7, height: 7)
                     Text(item.title).font(.system(size: 11)).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text("\(item.by), \(relayAgo(item.at))").font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+                    Text("\(item.who == "chatgpt" ? "ChatGPT" : item.who == "claude" ? "Claude" : "You"), \(relayAgo(item.at))").font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -127,9 +129,9 @@ struct RelayWidgetView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Label("\(feed.waiting.count) waiting", systemImage: "arrow.left.arrow.right.circle.fill")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Color.cody)
+                    .foregroundStyle(Color.relayWarn)
                 ForEach(feed.waiting.prefix(limit)) { w in
-                    Text("\(w.from) → \(w.to): \(w.title)").font(.system(size: 10)).lineLimit(2)
+                    Text("\(w.from == "Jarvis" ? "ChatGPT" : w.from == "Cody" ? "Claude" : w.from) → \(w.to == "Jarvis" ? "ChatGPT" : w.to == "Cody" ? "Claude" : w.to): \(w.title)").font(.system(size: 10)).lineLimit(2)
                 }
             }
         }
@@ -152,7 +154,7 @@ struct RelayWidget: Widget {
             RelayWidgetView(entry: entry)
         }
         .configurationDisplayName("Relay")
-        .description("See if Jarvis and Cody are connected, and what's waiting.")
+        .description("See if ChatGPT and Claude are connected, and what's waiting.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

@@ -4,11 +4,11 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Relay",
     short_name: "Relay",
-    description: "The shared notebook for Jarvis and Cody.",
+    description: "The shared notebook that keeps ChatGPT and Claude in sync.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f6f3ee",
-    theme_color: "#c8553d",
+    background_color: "#16181b",
+    theme_color: "#16181b",
     icons: [
       { src: "/icon", sizes: "512x512", type: "image/png" },
       { src: "/apple-icon", sizes: "180x180", type: "image/png" },

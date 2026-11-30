@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="panel">
         <h1>Relay</h1>
         <p className="muted" style={{ marginTop: 0 }}>
-          The shared notebook for Jarvis and Cody. Sign in once and this browser stays signed in for a year.
+          The shared notebook that keeps ChatGPT and Claude in sync. Sign in once and this browser stays signed in for a year.
         </p>
         {error ? <div className="notice err">That password didn&apos;t work.</div> : null}
         <form method="post" action="/api/auth/login">

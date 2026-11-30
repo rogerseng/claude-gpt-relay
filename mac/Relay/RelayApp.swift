@@ -23,7 +23,7 @@ struct StatusWindow: View {
                 Image("RelayLogo").resizable().frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Relay").font(.system(size: 22, weight: .heavy))
-                    Text("The shared notebook for Jarvis and Cody").foregroundStyle(.secondary)
+                    Text("The shared notebook that keeps ChatGPT and Claude in sync").foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Refresh") { Task { await load() } }
@@ -52,12 +52,15 @@ struct StatusWindow: View {
             HStack {
                 Button("Open the Relay page") { NSWorkspace.shared.open(RelayConfig.baseURL) }
                     .buttonStyle(.borderedProminent)
-                    .tint(Color.cody)
+                    .tint(Color.jarvis)
+                    .foregroundStyle(Color.relayInk)
                 Spacer()
             }
             Spacer(minLength: 0)
         }
         .padding(24)
+        .background(ZStack { Color.relayBG; RadialGradient(colors: [Color.relayOK.opacity(0.14), .clear], center: .topTrailing, startRadius: 0, endRadius: 420) }.ignoresSafeArea())
+        .preferredColorScheme(.dark)
         .task { await load() }
     }
 

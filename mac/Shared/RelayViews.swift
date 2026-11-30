@@ -1,25 +1,21 @@
 import SwiftUI
 
-/// A character with its official service icon as a badge, tinted by connection state.
+/// The official app icon for a connection, ringed in its status color.
 struct CharacterBadge: View {
     let c: RelayFeed.Connection
     var size: CGFloat = 44
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            Image(c.character)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .opacity(c.state == "off" ? 0.55 : 1)
-                .overlay(Circle().stroke(c.stateColor, lineWidth: size > 40 ? 3 : 2))
-            Image(c.serviceIcon)
-                .resizable()
-                .frame(width: size * 0.38, height: size * 0.38)
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.09))
-                .overlay(RoundedRectangle(cornerRadius: size * 0.09).stroke(.background, lineWidth: 1.5))
-                .offset(x: 3, y: 3)
-        }
+        Image(c.serviceIcon)
+            .resizable()
+            .scaledToFill()
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+            .opacity(c.state == "off" ? 0.5 : 1)
+            .padding(size > 40 ? 4 : 3)
+            .background(Circle().fill(Color.relayPanel))
+            .overlay(Circle().stroke(c.stateColor, lineWidth: size > 40 ? 3 : 2))
+            .shadow(color: c.stateColor.opacity(c.state == "off" ? 0 : 0.45), radius: 6)
     }
 }
 
@@ -33,7 +29,7 @@ struct StatePill: View {
             Image(systemName: c.stateSymbol).font(.system(size: compact ? 8 : 10, weight: .heavy))
             if !compact { Text(c.stateWord).font(.system(size: 11, weight: .bold)) }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(c.state == "off" ? Color.white : Color.relayInk)
         .padding(.horizontal, compact ? 5 : 8)
         .padding(.vertical, compact ? 4 : 4)
         .background(Capsule().fill(c.stateColor))
@@ -101,7 +97,7 @@ struct ConnectionDiagram: View {
                 Image("RelayLogo")
                     .resizable()
                     .frame(width: logoSize, height: logoSize)
-                    .shadow(color: Color.cody.opacity(0.35), radius: 6, y: 3)
+                    .shadow(color: Color.relayOK.opacity(0.4), radius: 8, y: 3)
                     .position(hub)
 
                 ForEach(Array(connections.enumerated()), id: \.element.id) { i, c in

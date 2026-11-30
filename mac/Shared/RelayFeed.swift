@@ -82,11 +82,14 @@ enum RelayClient {
 /* ---------- Colors and helpers ---------- */
 
 extension Color {
-    static let jarvis = Color(red: 0.063, green: 0.639, blue: 0.498)
-    static let cody = Color(red: 0.784, green: 0.333, blue: 0.239)
-    static let relayOK = Color(red: 0.18, green: 0.70, blue: 0.40)
-    static let relayWarn = Color(red: 0.86, green: 0.58, blue: 0.12)
-    static let relayBad = Color(red: 0.88, green: 0.29, blue: 0.25)
+    static let jarvis = Color(red: 0.776, green: 0.953, blue: 0.420)   // lime
+    static let cody = Color(red: 0.498, green: 0.902, blue: 0.769)     // mint
+    static let relayOK = Color(red: 0.561, green: 0.890, blue: 0.416)  // green: connected
+    static let relayWarn = Color(red: 0.949, green: 0.722, blue: 0.294)
+    static let relayBad = Color(red: 1.0, green: 0.380, blue: 0.349)   // red: not connected
+    static let relayBG = Color(red: 0.086, green: 0.094, blue: 0.106)
+    static let relayPanel = Color(red: 0.125, green: 0.137, blue: 0.153)
+    static let relayInk = Color(red: 0.07, green: 0.08, blue: 0.06)
 }
 
 extension RelayFeed.Connection {
@@ -96,7 +99,9 @@ extension RelayFeed.Connection {
     var stateSymbol: String { state == "live" ? "checkmark" : state == "quiet" ? "exclamationmark" : "xmark" }
     var character: String { who == "jarvis" ? "Jarvis" : "Cody" }
     var serviceIcon: String { who == "jarvis" ? "ChatGPTIcon" : "ClaudeIcon" }
-    var shortWhere: String { self.where }
+    var shortWhere: String { label }
+    /// On screen the assistants are named by their app.
+    var label: String { self.where == "Claude app" ? "Claude" : self.where }
 }
 
 func relayAgo(_ d: Date?) -> String {

@@ -49,7 +49,8 @@ export async function quickNoteAction(form: FormData) {
   let message: Record<string, string>;
   try {
     const text = (str(form, "text") ?? "").replace(/\r\n/g, "\n");
-    const forWho = str(form, "for") ?? "none";
+    const mode = str(form, "mode") ?? "todo-if-for";
+    const forWho = mode === "note" ? "none" : (str(form, "for") ?? "none");
     const firstLine = text.split("\n")[0].trim();
     const title = firstLine.length > 160 ? firstLine.slice(0, 157).replace(/\s+\S*$/, "") + "…" : firstLine;
     const body = text.length > title.length ? text : undefined;
