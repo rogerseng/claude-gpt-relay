@@ -11,6 +11,11 @@ type Ctx = { params: Promise<{ token: string }> };
 export async function POST(req: Request, { params }: Ctx) {
   const { token } = await params;
   const assistant = assistantForToken(decodeURIComponent(token));
+  const peek = await req.clone().json().catch(() => null);
+  const methods = (Array.isArray(peek) ? peek : [peek]).map((m) => m?.method ?? "?").join(",");
+  console.log(
+    `mcp POST ${assistant ? `ok ${assistant}` : `BAD TOKEN (len ${token.length})`} method=${methods} surface=${new URL(req.url).searchParams.get("surface") ?? "-"} auth=${req.headers.get("authorization") ? "yes" : "no"} accept=${req.headers.get("accept") ?? "-"} ua=${(req.headers.get("user-agent") ?? "-").slice(0, 60)}`,
+  );
   if (!assistant) {
     return json({ jsonrpc: "2.0", error: { code: -32001, message: "Invalid Relay token in the connector URL." }, id: null }, 401);
   }
@@ -26,11 +31,12 @@ export async function POST(req: Request, { params }: Ctx) {
   }
 }
 
-function notAllowed() {
+function notAllowed(req: Request) {
+  console.log(`mcp ${req.method} -> 405 ua=${(req.headers.get("user-agent") ?? "-").slice(0, 60)}`);
   return json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed. Relay's MCP endpoint takes POST." }, id: null }, 405, {
     allow: "POST",
   });
 }
 
-export const GET = notAllowed;
-export const DELETE = notAllowed;
+export const GET = (req: Request) => notAllowed(req);
+export const DELETE = (req: Request) => notAllowed(req);

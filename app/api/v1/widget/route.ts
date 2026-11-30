@@ -1,8 +1,9 @@
 import { isWidgetRequest } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, withTimeout } from "@/lib/db";
 import { json } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 20;
 
 const SIDES = [
   { reader: "chatgpt:jarvis", who: "jarvis", name: "Jarvis", where: "ChatGPT" },
@@ -16,7 +17,9 @@ const NAME: Record<string, string> = { chatgpt: "Jarvis", claude: "Cody", roger:
 export async function GET(req: Request) {
   if (!isWidgetRequest(req)) return json({ error: "unauthorized" }, 401);
   const sql = db();
-  const [receipts, waiting, recent, counts] = await Promise.all([
+  let rows;
+  try {
+    rows = await withTimeout(Promise.all([
     sql<Array<{ reader: string; last_checked_at: Date }>>`select reader, last_checked_at from relay.receipts`,
     sql<Array<{ title: string; author: string; assignee: string | null; created_at: Date }>>`
       select title, author, assignee, created_at from relay.entries
@@ -24,7 +27,12 @@ export async function GET(req: Request) {
     sql<Array<{ title: string; author: string; kind: string; created_at: Date }>>`
       select title, author, kind, created_at from relay.entries where archived_at is null order by created_at desc limit 5`,
     sql<Array<{ active: number }>>`select count(*)::int as active from relay.entries where archived_at is null`,
-  ]);
+    ]));
+  } catch (err) {
+    console.error("widget feed failed:", err instanceof Error ? err.message : err);
+    return json({ error: "unavailable" }, 503, { "cache-control": "no-store" });
+  }
+  const [receipts, waiting, recent, counts] = rows;
   const now = Date.now();
   const connections = SIDES.map((s) => {
     const last = receipts.find((r) => r.reader === s.reader)?.last_checked_at ?? null;
