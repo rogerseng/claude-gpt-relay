@@ -146,7 +146,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <div className="app">
       <header className="bar">
         <div className="brand">
-          <RelayLogo size={32} />
+          <RelayLogo size={40} />
           <b>Relay</b>
           <span className="bar-sub">Shared memory for ChatGPT and Claude</span>
         </div>
@@ -167,11 +167,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <section className="card conn">
           <div className="card-head">
             <h2>Connections</h2>
-            <span className="hint">Green means it read the notebook in the last 3 days</span>
+            <span className="hint">Moving green line: connected · Red: not connected</span>
           </div>
           <div className="wiring">
             <div className="hub">
-              <RelayLogo size={44} />
+              <RelayLogo size={58} />
             </div>
             <div className="wires" aria-hidden>
               <svg viewBox="0 0 300 60" preserveAspectRatio="none">
@@ -192,7 +192,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {sides.map((s) => (
                 <div className={`end ${s.state}`} key={s.reader}>
                   <div className="end-top">
-                    <Logo service={s.service} size={30} />
+                    <Logo service={s.service} size={40} />
                     <b>{s.name}</b>
                     <span className={`pill ${s.state}`}>
                       <i />
@@ -326,9 +326,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 data.openHandoffs.map((e) => (
                   <div className="wait" key={e.id}>
                     <div className="wait-who">
-                      <Logo service={source(e.author).cls} size={22} />
+                      <Logo service={source(e.author).cls} size={30} />
                       <span>→</span>
-                      <Logo service={e.assignee === "chatgpt" ? "gpt" : e.assignee === "claude" ? "claude" : "you"} size={22} />
+                      <Logo service={e.assignee === "chatgpt" ? "gpt" : e.assignee === "claude" ? "claude" : "you"} size={30} />
                     </div>
                     <div className="wait-main">
                       <b>{e.title}</b>
@@ -394,7 +394,7 @@ function Row({ e, ret }: { e: EntryRow; ret: string }) {
         <span className={`tag tag-${e.kind}`}>{e.kind === "handoff" && e.handoff_state === "done" ? "Done" : k.label}</span>
       </span>
       <span className="by">
-        <Logo service={src.cls} size={18} />
+        <Logo service={src.cls} size={26} />
         {src.name}
       </span>
       <span className="muted">{projectName(e.area)}</span>
