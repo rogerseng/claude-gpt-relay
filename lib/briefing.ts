@@ -1,5 +1,5 @@
 import type { Actor } from "./auth";
-import { db } from "./db";
+import { db, inOrder } from "./db";
 import { timezone } from "./env";
 import { ENTRY_COLUMNS as COLUMNS, type EntryRow, listAreas, savedBy, serializeEntry, shortId } from "./entries";
 
@@ -66,7 +66,7 @@ export async function buildBriefing(actor: Actor, opts: { peek?: boolean } = {})
   const since = receipt?.last_checked_at ?? new Date(now.getTime() - FIRST_CHECK_DAYS * 86400_000);
   const me = actor.assistant;
 
-  const [handoffs, changes, statuses, prefs, waiting, areas] = await Promise.all([
+  const [handoffs, changes, statuses, prefs, waiting, areas] = await inOrder([
     sql.unsafe<EntryRow[]>(
       `select ${COLUMNS} from relay.entries
         where kind = 'handoff' and handoff_state = 'open' and archived_at is null and assignee in ($1, 'any')

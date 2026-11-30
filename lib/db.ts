@@ -25,3 +25,14 @@ export function db(): postgres.Sql {
 export function withTimeout<T>(p: Promise<T>, ms = 12000): Promise<T> {
   return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms))]);
 }
+
+/**
+ * Run queries one after another. Firing several at once through Supabase's transaction pooler can leave
+ * the queued ones hanging, so anything that needs more than one query uses this instead of Promise.all.
+ * postgres.js queries only start when awaited, so passing them in an array still runs them in order.
+ */
+export async function inOrder<T extends readonly unknown[]>(queries: readonly [...T]): Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }> {
+  const out: unknown[] = [];
+  for (const q of queries) out.push(await withTimeout(Promise.resolve(q), 10000));
+  return out as { -readonly [K in keyof T]: Awaited<T[K]> };
+}

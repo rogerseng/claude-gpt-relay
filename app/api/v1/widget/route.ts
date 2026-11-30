@@ -1,5 +1,5 @@
 import { isWidgetRequest } from "@/lib/auth";
-import { db, withTimeout } from "@/lib/db";
+import { db, withTimeout, inOrder } from "@/lib/db";
 import { json } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   const sql = db();
   let rows;
   try {
-    rows = await withTimeout(Promise.all([
+    rows = await withTimeout(inOrder([
     sql<Array<{ reader: string; last_checked_at: Date }>>`select reader, last_checked_at from relay.receipts`,
     sql<Array<{ title: string; author: string; assignee: string | null; created_at: Date }>>`
       select title, author, assignee, created_at from relay.entries

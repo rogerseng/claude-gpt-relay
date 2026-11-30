@@ -121,6 +121,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const more = new URLSearchParams(qs);
   more.set("limit", String(filters.limit + 50));
 
+  if (one(sp.all) === "1") {
+    const q2 = new URLSearchParams(qs);
+    q2.set("all", "1");
+    const allRet = `/?${q2}`;
+    const allLink = (changes: Record<string, string | undefined>) => {
+      const p = new URLSearchParams(q2);
+      for (const [k, v] of Object.entries(changes)) (v ? p.set(k, v) : p.delete(k));
+      return `/?${p}`;
+    };
+    const allMore = new URLSearchParams(q2);
+    allMore.set("limit", String(filters.limit + 50));
+    return <AllView data={data} filters={filters} ret={allRet} link={allLink} more={allMore} />;
+  }
+
   const saved = one(sp.saved);
   const error = one(sp.error);
   const filtered = !!(filters.q || filters.kind || filters.area || filters.author || filters.archived);
@@ -195,13 +209,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <div className={`end ${s.state}`} key={s.reader}>
                   <div className="end-top">
                     <Logo service={s.service} size={40} />
-                    <b>{s.name}</b>
-                    <span className={`pill ${s.state}`}>
-                      <i />
-                      {STATE_WORD[s.state]}
-                    </span>
+                    <div className="end-name">
+                      <b>{s.name}</b>
+                      <span className={`pill ${s.state}`}>
+                        <i />
+                        {STATE_WORD[s.state]}
+                      </span>
+                    </div>
                   </div>
-                  <span className="end-meta">{s.state === "off" ? s.fix : `Checked in ${ago(s.last)} · ${s.reads} reads · ${s.saves} saved`}</span>
+                  <span className="end-meta">{s.state === "off" ? s.fix : `Checked in ${ago(s.last)}`}</span>
                 </div>
               ))}
             </div>
@@ -258,60 +274,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
         <section className="card memory" id="memory">
           <div className="card-head">
-            <h2>{filters.archived ? "Hidden items" : "What they remember"}</h2>
-            <form className="search" method="get" action="/">
-              <Icon d={ICONS.search} />
-              <input name="q" placeholder="Search" defaultValue={filters.q} />
-            </form>
-          </div>
-          <div className="chips">
-            <a className={`chip${!filters.kind ? " on" : ""}`} href={link({ kind: undefined })}>
-              All
+            <h2>Latest saved</h2>
+            <a className="see-all" href="/?all=1">
+              See everything ({data.counts.active})
             </a>
-            {KINDS.map((k) => (
-              <a key={k} className={`chip${filters.kind === k ? " on" : ""}`} href={link({ kind: k })}>
-                {KIND_LABEL[k].plural}
-              </a>
-            ))}
-            {filtered ? (
-              <a className="chip clear" href="/">
-                Clear ({data.total})
-              </a>
-            ) : null}
           </div>
-          <div className="table">
-            <div className="tr th">
-              <span>What</span>
-              <span>Type</span>
-              <span>By</span>
-              <span>Project</span>
-              <span>When</span>
-              <span />
-            </div>
-            <div className="tbody">
-              {data.entries.length === 0 ? (
-                <p className="empty">{filtered ? "Nothing matches that." : "Nothing saved yet."}</p>
-              ) : (
-                data.entries.map((e) => <Row key={e.id} e={e} ret={ret} />)
-              )}
-              {data.total > data.entries.length ? (
-                <a className="more" href={`/?${more}`}>
-                  Load more ({data.total - data.entries.length} left)
-                </a>
-              ) : null}
-            </div>
-          </div>
-          <div className="table-foot">
-            <span>
-              {data.counts.active} remembered
-              {data.counts.archived ? (
-                <>
-                  {" · "}
-                  <a href={filters.archived ? "/" : "/?archived=1"}>{filters.archived ? "Back to everything" : `${data.counts.archived} hidden`}</a>
-                </>
-              ) : null}
-            </span>
-            <span>Nightly tidy up {data.upkeep ? ago(data.upkeep.ran_at) : "runs at 2 AM"}</span>
+          <div className="scroll">
+            {data.entries.length === 0 ? <p className="empty">Nothing saved yet.</p> : data.entries.slice(0, 4).map((e) => <Item key={e.id} e={e} ret={ret} />)}
           </div>
         </section>
 
@@ -376,34 +345,32 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   );
 }
 
-function Row({ e, ret }: { e: EntryRow; ret: string }) {
+/** One saved thing, written to be read: the full title, then what kind it is, who saved it and when. */
+function Item({ e, ret }: { e: EntryRow; ret: string }) {
   const src = source(e.author);
   const k = KIND_LABEL[e.kind] ?? KIND_LABEL.note;
   return (
-    <div className={`tr${e.archived_at ? " dim" : ""}`}>
-      <span className="what">
-        <b title={e.body ?? undefined}>{e.title}</b>
+    <div className={`item${e.archived_at ? " dim" : ""}`}>
+      <Logo service={src.cls} size={34} />
+      <div className="item-main">
+        <b>{e.title}</b>
+        <span className="item-meta">
+          <span className={`tag tag-${e.kind}`}>{e.kind === "handoff" && e.handoff_state === "done" ? "Done" : k.label}</span>
+          <span>
+            {src.name} · {projectName(e.area)} · {ago(e.created_at)}
+          </span>
+        </span>
         {e.completed_at ? (
           <span className="done">
             Done by {actorName(e.completed_by)} {ago(e.completed_at)}
             {e.completion_note ? `: ${e.completion_note}` : ""}
           </span>
-        ) : e.body ? (
-          <span className="muted clip">{e.body}</span>
         ) : null}
-      </span>
-      <span>
-        <span className={`tag tag-${e.kind}`}>{e.kind === "handoff" && e.handoff_state === "done" ? "Done" : k.label}</span>
-      </span>
-      <span className="by">
-        <Logo service={src.cls} size={26} />
-        {src.name}
-      </span>
-      <span className="muted">{projectName(e.area)}</span>
-      <span className="muted">{ago(e.created_at)}</span>
+      </div>
       <details className="menu">
         <summary aria-label="More">•••</summary>
         <div className="menu-pop">
+          {e.body ? <p className="menu-body">{e.body}</p> : null}
           {e.kind === "handoff" && e.handoff_state === "done" && !e.archived_at ? (
             <form action={reopenAction}>
               <Hidden name="id" value={e.id} />
@@ -426,6 +393,61 @@ function Row({ e, ret }: { e: EntryRow; ret: string }) {
           )}
         </div>
       </details>
+    </div>
+  );
+}
+
+/** The full list, on its own page: search, filter by kind, read everything in full. */
+function AllView({ data, filters, ret, link, more }: {
+  data: Awaited<ReturnType<typeof loadDashboard>>;
+  filters: { q?: string; kind?: string; archived: boolean; limit: number };
+  ret: string;
+  link: (c: Record<string, string | undefined>) => string;
+  more: URLSearchParams;
+}) {
+  return (
+    <div className="app all">
+      <header className="bar">
+        <a className="brand" href="/">
+          <RelayLogo size={40} />
+          <b>Relay</b>
+          <span className="bar-sub">← Back to the dashboard</span>
+        </a>
+        <form className="search" method="get" action="/">
+          <Hidden name="all" value="1" />
+          <Icon d={ICONS.search} />
+          <input name="q" placeholder="Search everything" defaultValue={filters.q} />
+        </form>
+      </header>
+      <section className="card list">
+        <div className="card-head">
+          <h2>{filters.archived ? "Hidden items" : "Everything they remember"}</h2>
+          <span className="muted">
+            {data.total} {data.total === 1 ? "item" : "items"}
+          </span>
+        </div>
+        <div className="chips">
+          <a className={`chip${!filters.kind ? " on" : ""}`} href={link({ kind: undefined })}>
+            All
+          </a>
+          {KINDS.map((k) => (
+            <a key={k} className={`chip${filters.kind === k ? " on" : ""}`} href={link({ kind: k })}>
+              {KIND_LABEL[k].plural}
+            </a>
+          ))}
+          <a className={`chip${filters.archived ? " on" : ""}`} href={link({ archived: filters.archived ? undefined : "1" })}>
+            Hidden ({data.counts.archived})
+          </a>
+        </div>
+        <div className="scroll">
+          {data.entries.length === 0 ? <p className="empty">Nothing matches that.</p> : data.entries.map((e) => <Item key={e.id} e={e} ret={ret} />)}
+          {data.total > data.entries.length ? (
+            <a className="more" href={`/?${more}`}>
+              Load more ({data.total - data.entries.length} left)
+            </a>
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }

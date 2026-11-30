@@ -113,8 +113,9 @@ textarea { resize: none; display: block; border-radius: 22px; }
 .end.off { border: 1.5px dashed rgba(255, 97, 89, .8); }
 .end-top { display: flex; align-items: center; gap: 12px; }
 .end-top .logo-dot { width: 40px !important; height: 40px !important; }
-.end-top b { flex: 1; min-width: 0; font-weight: 500; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.end-meta { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.end-name { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.end-name b { font-weight: 500; font-size: 18px; line-height: 1.15; }
+.end-meta { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); }
 .end.off .end-meta { white-space: normal; }
 .pill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--dark); }
 .pill i { width: 7px; height: 7px; border-radius: 999px; background: currentColor; opacity: .6; }
@@ -198,7 +199,7 @@ textarea { resize: none; display: block; border-radius: 22px; }
 .wait-who { display: flex; align-items: center; gap: 4px; color: var(--muted); }
 .wait-who .logo-dot { width: 30px !important; height: 30px !important; }
 .wait-main { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
-.wait-main b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wait-main b { font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wait-main .muted { font-size: 13px; }
 .wait form { margin: 0; }
 .proj { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -207,7 +208,7 @@ textarea { resize: none; display: block; border-radius: 22px; }
 .proj-badge { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; background: var(--bg-2); border: 1px solid var(--line); color: var(--lime); }
 .proj-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .proj-text b { font-weight: 500; }
-.proj-text .muted { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proj-text .muted { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .when { font-size: 13px; white-space: nowrap; }
 
 /* ---------- Login ---------- */
@@ -219,3 +220,30 @@ textarea { resize: none; display: block; border-radius: 22px; }
 .login input { height: 52px; }
 .login button.primary { width: 100%; height: 54px; border-radius: 999px; border: 0; font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; background: var(--lime); color: var(--dark); }
 .login .notice.err { margin-top: 12px; }
+
+/* ---------- Latest saved and the full list ---------- */
+.see-all { color: var(--lime); font-weight: 500; white-space: nowrap; }
+.item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 13px 0; border-top: 1px solid var(--line); }
+.item:first-child { border-top: 0; padding-top: 2px; }
+.item.dim { opacity: .5; }
+.item .logo-dot { margin-top: 2px; }
+.item-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.item-main b { font-weight: 500; font-size: 15.5px; line-height: 1.35; }
+.item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 13px; color: var(--muted); }
+.item .menu { padding-top: 6px; }
+.menu-body { margin: 4px 6px 8px; font-size: 13.5px; color: var(--ink-2); white-space: pre-wrap; max-height: 220px; overflow: auto; }
+.menu-pop { min-width: 280px; max-width: 380px; }
+.app.all .bar .search { width: min(420px, 50%); height: 56px; }
+.app.all .brand:hover .bar-sub { color: var(--lime); }
+.list { flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: 980px; width: 100%; margin: 0 auto; }
+
+/* Short screens: keep two columns, but let the page scroll a little instead of squeezing the lists. */
+@media (min-width: 1081px) and (max-height: 820px) {
+  .app { height: auto; min-height: 100vh; overflow: visible; }
+  .grid { grid-template-rows: auto auto; }
+  .memory { min-height: 360px; }
+  .stack { grid-template-rows: auto auto; }
+  .stack .card { min-height: 170px; }
+  .stack .scroll { max-height: 300px; }
+  .memory .scroll { overflow: visible; }
+}
