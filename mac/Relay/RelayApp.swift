@@ -20,7 +20,7 @@ struct StatusWindow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
-                Image("RelayLogo").resizable().frame(width: 40, height: 40)
+                Image("RelayLogo").resizable().frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Relay").font(.system(size: 22, weight: .heavy))
                     Text("The shared notebook that keeps ChatGPT and Claude in sync").foregroundStyle(.secondary)
@@ -61,6 +61,7 @@ struct StatusWindow: View {
         .padding(24)
         .background(ZStack { Color.relayBG; RadialGradient(colors: [Color.relayOK.opacity(0.14), .clear], center: .topTrailing, startRadius: 0, endRadius: 420) }.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
         .task { await load() }
     }
 

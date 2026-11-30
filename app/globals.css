@@ -90,9 +90,9 @@ textarea { resize: none; display: block; border-radius: 22px; }
 .wiring { display: flex; flex-direction: column; }
 .hub { display: flex; justify-content: center; }
 .hub svg { border-radius: 14px; filter: drop-shadow(0 8px 24px rgba(143, 227, 106, .3)); }
-.wires { position: relative; height: 52px; margin-top: -2px; }
+.wires { position: relative; height: 56px; margin: -2px calc(100% / 6 - 100% / 6) 0; }
 .wires svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.w path { fill: none; stroke-linecap: round; }
+.w path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .w .w-base { stroke-width: 10; }
 .w .w-flow { stroke-width: 5; }
 .w.live .w-base { stroke: rgba(143, 227, 106, .16); }
@@ -106,7 +106,7 @@ textarea { resize: none; display: block; border-radius: 22px; }
 .wires .break { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 999px; background: var(--bad); box-shadow: 0 0 0 4px var(--panel), 0 0 16px rgba(255, 97, 89, .6); }
 .wires .break::before, .wires .break::after { content: ""; position: absolute; left: 7px; right: 7px; top: 12px; height: 2.5px; background: #fff; border-radius: 2px; transform: rotate(45deg); }
 .wires .break::after { transform: rotate(-45deg); }
-.ends { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ends { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: -1px; }
 .end { padding: 14px 16px 14px 14px; border-radius: 22px; background: var(--bg-2); border: 1.5px solid var(--line); }
 .end.live { border-color: rgba(143, 227, 106, .55); box-shadow: inset 0 0 30px rgba(143, 227, 106, .05); }
 .end.quiet { border-color: rgba(242, 184, 75, .55); }

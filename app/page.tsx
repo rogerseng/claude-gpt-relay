@@ -175,18 +175,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </div>
             <div className="wires" aria-hidden>
               <svg viewBox="0 0 300 60" preserveAspectRatio="none">
-                {sides.map((s, i) => {
-                  const x = [50, 150, 250][i];
-                  const d = `M150 0 C150 30, ${x} 26, ${x} 60`;
-                  return (
-                    <g key={s.reader} className={`w ${s.state}`}>
-                      <path className="w-base" d={d} vectorEffect="non-scaling-stroke" />
-                      <path className="w-flow" d={d} vectorEffect="non-scaling-stroke" />
-                    </g>
-                  );
-                })}
+                {[...sides.map((s, i) => ({ s, i }))]
+                  .sort((a, b) => (a.s.state === "off" ? 0 : 1) - (b.s.state === "off" ? 0 : 1))
+                  .map(({ s, i }) => {
+                    const x = [50, 150, 250][i];
+                    const d = x === 150 ? "M150 0 V60" : `M150 0 V26 H${x} V60`;
+                    return (
+                      <g key={s.reader} className={`w ${s.state}`}>
+                        <path className="w-base" d={d} vectorEffect="non-scaling-stroke" />
+                        <path className="w-flow" d={d} vectorEffect="non-scaling-stroke" />
+                      </g>
+                    );
+                  })}
               </svg>
-              {sides.map((s, i) => (s.state === "off" ? <span key={s.reader} className="break" style={{ left: `${[34, 50, 66][i]}%` }} /> : null))}
+              {sides.map((s, i) => (s.state === "off" ? <span key={s.reader} className="break" style={{ left: `${[100 / 6, 50, 500 / 6][i]}%`, top: "72%" }} /> : null))}
             </div>
             <div className="ends">
               {sides.map((s) => (

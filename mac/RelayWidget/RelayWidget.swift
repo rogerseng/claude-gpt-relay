@@ -47,33 +47,34 @@ struct RelayWidgetView: View {
         }
         .widgetURL(RelayConfig.baseURL)
         .environment(\.colorScheme, .dark)
+        .fontDesign(.rounded)
         .foregroundStyle(.white)
         .containerBackground(for: .widget) {
             ZStack {
-                Color.relayBG
-                RadialGradient(colors: [Color.relayOK.opacity(0.16), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)
+                Color.relayPanel
+                RadialGradient(colors: [Color.relayOK.opacity(0.18), .clear], center: .topTrailing, startRadius: 0, endRadius: 280)
             }
         }
     }
 
     private func header(_ feed: RelayFeed) -> some View {
         HStack(spacing: 6) {
-            Image("RelayLogo").resizable().frame(width: 16, height: 16)
-            Text("Relay").font(.system(size: 13, weight: .heavy))
+            Image("RelayLogo").resizable().frame(width: 20, height: 20).clipShape(RoundedRectangle(cornerRadius: 5))
+            Text("Relay").font(.system(size: 14, weight: .semibold))
             Spacer()
             VerdictLine(connections: feed.connections)
         }
     }
 
     private func small(_ feed: RelayFeed) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 5) {
-                Image("RelayLogo").resizable().frame(width: 16, height: 16)
-                Text("Relay").font(.system(size: 13, weight: .heavy))
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Image("RelayLogo").resizable().frame(width: 20, height: 20).clipShape(RoundedRectangle(cornerRadius: 5))
+                Text("Relay").font(.system(size: 14, weight: .semibold))
             }
             ForEach(feed.connections) { c in
                 HStack(spacing: 7) {
-                    CharacterBadge(c: c, size: 26)
+                    CharacterBadge(c: c, size: 24)
                     Text(c.label).font(.system(size: 11, weight: .bold)).lineLimit(1)
                     Spacer(minLength: 0)
                     StatePill(c: c, compact: true)

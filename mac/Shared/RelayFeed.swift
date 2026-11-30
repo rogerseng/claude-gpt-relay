@@ -58,11 +58,21 @@ enum RelayConfig {
 }
 
 enum RelayClient {
+    /// Tries up to 3 times, so one slow or dropped request doesn't show "Can't reach Relay".
     static func fetch() async throws -> RelayFeed {
+        var lastError: Error = URLError(.unknown)
+        for attempt in 0..<3 {
+            do { return try await fetchOnce() } catch { lastError = error }
+            try? await Task.sleep(nanoseconds: UInt64(1_500_000_000 * Double(attempt + 1)))
+        }
+        throw lastError
+    }
+
+    private static func fetchOnce() async throws -> RelayFeed {
         var req = URLRequest(url: RelayConfig.baseURL.appendingPathComponent("api/v1/widget"))
         req.setValue("Bearer \(RelayConfig.token)", forHTTPHeaderField: "Authorization")
         req.cachePolicy = .reloadIgnoringLocalCacheData
-        req.timeoutInterval = 20
+        req.timeoutInterval = 25
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.userAuthenticationRequired) }
         let dec = JSONDecoder()

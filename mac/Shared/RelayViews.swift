@@ -30,9 +30,10 @@ struct StatePill: View {
             if !compact { Text(c.stateWord).font(.system(size: 11, weight: .bold)) }
         }
         .foregroundStyle(c.state == "off" ? Color.white : Color.relayInk)
-        .padding(.horizontal, compact ? 5 : 8)
-        .padding(.vertical, compact ? 4 : 4)
+        .padding(.horizontal, compact ? 6 : 10)
+        .padding(.vertical, compact ? 4 : 5)
         .background(Capsule().fill(c.stateColor))
+        .shadow(color: c.stateColor.opacity(0.35), radius: 5)
     }
 }
 
@@ -49,7 +50,7 @@ struct ConnectionDiagram: View {
     var body: some View {
         if animated {
             TimelineView(.animation) { t in
-                diagram(phase: CGFloat(t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)) * -24)
+                diagram(phase: CGFloat(t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)) * -20)
             }
         } else {
             diagram(phase: 0)
@@ -67,29 +68,35 @@ struct ConnectionDiagram: View {
             let xs = (0..<n).map { w * (CGFloat($0) + 0.5) / CGFloat(n) }
 
             ZStack {
-                ForEach(Array(connections.enumerated()), id: \.element.id) { i, c in
+                let midY = (hub.y + logoSize / 2 + rowY - characterSize / 2) / 2
+                // Straight right-angle wires: down from the notebook, across, then down to each app.
+                // Not connected ones are drawn first so a green wire always shows on the shared trunk.
+                ForEach(connections.indices.sorted { (connections[$0].state == "off" ? 0 : 1) < (connections[$1].state == "off" ? 0 : 1) }, id: \.self) { i in
+                    let c = connections[i]
                     let end = CGPoint(x: xs[i], y: rowY - characterSize / 2 - 2)
                     let path = Path { p in
-                        p.move(to: CGPoint(x: hub.x, y: hub.y + logoSize / 2 - 4))
-                        p.addCurve(to: end,
-                                   control1: CGPoint(x: hub.x, y: (hub.y + end.y) / 2 + 6),
-                                   control2: CGPoint(x: end.x, y: (hub.y + end.y) / 2 - 6))
+                        p.move(to: CGPoint(x: hub.x, y: hub.y + logoSize / 2 - 2))
+                        if abs(end.x - hub.x) < 1 {
+                            p.addLine(to: end)
+                        } else {
+                            p.addLine(to: CGPoint(x: hub.x, y: midY))
+                            p.addLine(to: CGPoint(x: end.x, y: midY))
+                            p.addLine(to: end)
+                        }
                     }
                     if c.state == "off" {
-                        path.stroke(Color.relayBad.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 6]))
-                        // red broken link marker halfway along
-                        let mid = CGPoint(x: (hub.x + end.x) / 2, y: (hub.y + logoSize / 2 + end.y) / 2)
+                        path.stroke(Color.relayBad.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [2, 6]))
                         Circle().fill(Color.relayBad).frame(width: 16, height: 16)
                             .overlay(Image(systemName: "xmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white))
-                            .position(mid)
+                            .position(x: end.x, y: (midY + end.y) / 2)
                     } else {
                         let col = c.state == "live" ? Color.relayOK : Color.relayWarn
-                        path.stroke(col.opacity(0.28), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        path.stroke(col.opacity(0.22), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
                         if c.state == "live" && animated {
-                            path.stroke(col, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: [12, 12], dashPhase: phase))
+                            path.stroke(col, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round, dash: [10, 10], dashPhase: phase))
                                 .shadow(color: col.opacity(0.7), radius: 4)
                         } else {
-                            path.stroke(col, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: c.state == "live" ? [] : [6, 5]))
+                            path.stroke(col, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round, dash: c.state == "live" ? [] : [6, 5]))
                         }
                     }
                 }
@@ -97,6 +104,7 @@ struct ConnectionDiagram: View {
                 Image("RelayLogo")
                     .resizable()
                     .frame(width: logoSize, height: logoSize)
+                    .clipShape(RoundedRectangle(cornerRadius: logoSize * 0.25))
                     .shadow(color: Color.relayOK.opacity(0.4), radius: 8, y: 3)
                     .position(hub)
 
