@@ -1,7 +1,7 @@
 import { formatWhen } from "@/lib/briefing";
 import { loadDashboard } from "@/lib/dashboard";
 import { type EntryRow, KINDS } from "@/lib/entries";
-import { RelayLogo, YouArt } from "@/lib/art";
+import { RelayLogo } from "@/lib/art";
 import { requireSignedIn } from "@/lib/session";
 import { archiveAction, completeAction, quickNoteAction, reopenAction, restoreAction } from "./actions";
 
@@ -57,8 +57,8 @@ function projectName(raw: string | null | undefined): string {
 function Logo({ service, size = 40 }: { service: "gpt" | "claude" | "you" | "sys"; size?: number }) {
   if (service === "you")
     return (
-      <span className="logo-dot you" style={{ width: size, height: size }}>
-        <YouArt size={size} />
+      <span className="logo-dot you" style={{ width: size, height: size, fontSize: Math.round(size * 0.46) }}>
+        R
       </span>
     );
   if (service === "sys")
@@ -104,7 +104,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     area: one(sp.area),
     author: one(sp.author),
     archived: one(sp.archived) === "1",
-    limit: Math.min(500, Math.max(25, Number(one(sp.limit)) || 25)),
+    limit: Math.min(500, Math.max(25, Number(one(sp.limit)) || 50)),
   };
   const data = await loadDashboard(filters);
 
@@ -112,33 +112,23 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   for (const [k, v] of Object.entries({ q: filters.q, kind: filters.kind, area: filters.area, author: filters.author })) if (v) qs.set(k, v);
   if (filters.archived) qs.set("archived", "1");
   const ret = "/" + (qs.toString() ? `?${qs}` : "");
-  const link = (changes: Record<string, string | undefined>, hash = "") => {
+  const link = (changes: Record<string, string | undefined>) => {
     const p = new URLSearchParams(qs);
     for (const [k, v] of Object.entries(changes)) (v ? p.set(k, v) : p.delete(k));
     const s = p.toString();
-    return (s ? `/?${s}` : "/") + hash;
+    return s ? `/?${s}` : "/";
   };
   const more = new URLSearchParams(qs);
-  more.set("limit", String(filters.limit + 25));
+  more.set("limit", String(filters.limit + 50));
 
   const saved = one(sp.saved);
   const error = one(sp.error);
   const filtered = !!(filters.q || filters.kind || filters.area || filters.author || filters.archived);
 
   const SIDES = [
-    {
-      reader: "chatgpt:jarvis",
-      service: "gpt" as const,
-      name: "ChatGPT",
-      fix: "Start a work chat in ChatGPT. If this stays red, check the Relay plugin under Plugins.",
-    },
-    {
-      reader: "claude:app",
-      service: "claude" as const,
-      name: "Claude",
-      fix: "Start a new chat in the Claude app and ask \"What's new in Relay?\". If this stays red, re-add the Relay connector.",
-    },
-    { reader: "claude:code", service: "claude" as const, name: "Claude Code", fix: "Start a new Claude Code session. It checks in by itself." },
+    { reader: "chatgpt:jarvis", service: "gpt" as const, name: "ChatGPT", fix: "Start a work chat in ChatGPT. Still red? Check the Relay plugin." },
+    { reader: "claude:app", service: "claude" as const, name: "Claude", fix: "Start a chat in Claude. Still red? Re-add the Relay connector." },
+    { reader: "claude:code", service: "claude" as const, name: "Claude Code", fix: "Start a new Claude Code session." },
   ];
   const sides = SIDES.map((s) => {
     const rec = data.receipts.find((x) => x.reader === s.reader);
@@ -150,249 +140,237 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   });
   const liveCount = sides.filter((s) => s.state === "live").length;
   const STATE_WORD = { live: "Connected", quiet: "Quiet", off: "Not connected" } as const;
+  const overall = liveCount === 3 ? "all" : liveCount === 0 ? "none" : "some";
 
   return (
-    <main className="wrap">
-      <header className="hero">
+    <div className="app">
+      <header className="bar">
         <div className="brand">
-          <RelayLogo size={60} />
-          <div>
-            <h1>Relay</h1>
-            <p className="lede">The shared notebook that keeps ChatGPT and Claude on the same page.</p>
-          </div>
+          <RelayLogo size={32} />
+          <b>Relay</b>
+          <span className="bar-sub">Shared memory for ChatGPT and Claude</span>
         </div>
-        <form method="post" action="/api/auth/logout">
-          <button className="ghost" type="submit">
-            Sign out
-          </button>
-        </form>
-      </header>
-
-      <p className="explain">
-        When you tell one of them something important, it writes it here, and the other reads it before your next chat. <b>You don&apos;t need to do
-        anything here.</b> Peek in to see what they know, tick off a to do, or hide something that&apos;s wrong.
-      </p>
-
-      <section className="card" id="connections">
-        <div className="card-head">
-          <h2>Are they connected?</h2>
-          <span className={`verdict ${liveCount === 3 ? "all" : liveCount === 0 ? "none" : "some"}`}>
-            <b>{liveCount}</b> of 3 connected
+        <div className="bar-right">
+          <span className={`status ${overall}`}>
+            <i />
+            {liveCount === 3 ? "All systems connected" : `${liveCount} of 3 connected`}
           </span>
-        </div>
-        <div className="wiring">
-          <div className="hub">
-            <RelayLogo size={72} />
-            <b>Relay notebook</b>
-          </div>
-          <div className="wires" aria-hidden>
-            <svg viewBox="0 0 300 90" preserveAspectRatio="none">
-              {sides.map((s, i) => {
-                const x = [50, 150, 250][i];
-                const d = `M150 0 C150 45, ${x} 40, ${x} 90`;
-                return (
-                  <g key={s.reader} className={`w ${s.state}`}>
-                    <path className="w-base" d={d} vectorEffect="non-scaling-stroke" />
-                    <path className="w-flow" d={d} vectorEffect="non-scaling-stroke" />
-                  </g>
-                );
-              })}
-            </svg>
-            {sides.map((s, i) => (s.state === "off" ? <span key={s.reader} className="break" style={{ left: `${[34, 50, 66][i]}%` }} /> : null))}
-          </div>
-          <div className="ends">
-            {sides.map((s) => (
-              <div className={`end ${s.state}`} key={s.reader}>
-                <Logo service={s.service} size={56} />
-                <b>{s.name}</b>
-                <span className={`chip-state ${s.state}`}>
-                  <i aria-hidden>{s.state === "live" ? "✓" : s.state === "off" ? "✕" : "!"}</i>
-                  {STATE_WORD[s.state]}
-                </span>
-                <span className="end-meta">
-                  {s.state === "off" ? s.fix : `Checked in ${ago(s.last)} · read ${s.reads} time${s.reads === 1 ? "" : "s"} · saved ${s.saves}`}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <p className="foot-note">A moving green line means connected (it read the notebook in the last 3 days). Amber means quiet. Red means not connected.</p>
-      </section>
-
-      <section className="card" id="waiting">
-        <div className="card-head">
-          <h2>Waiting on someone</h2>
-        </div>
-        {data.openHandoffs.length === 0 ? (
-          <p className="empty">Nothing waiting. When one passes work to the other, it shows up here until it&apos;s done.</p>
-        ) : (
-          data.openHandoffs.map((e) => (
-            <div className="wait" key={e.id}>
-              <div className="wait-who">
-                <Logo service={source(e.author).cls} size={38} />
-                <span>→</span>
-                <Logo service={e.assignee === "chatgpt" ? "gpt" : e.assignee === "claude" ? "claude" : "you"} size={38} />
-              </div>
-              <div className="wait-main">
-                <span className="muted small">
-                  {source(e.author).name} asked {assigneeName(e.assignee)}, {ago(e.created_at)}
-                </span>
-                <b>{e.title}</b>
-                {e.body ? <span className="small clip2">{e.body}</span> : null}
-                <form action={completeAction} className="wait-done">
-                  <Hidden name="id" value={e.id} />
-                  <Hidden name="return" value={ret} />
-                  <input name="note" placeholder="What happened? (optional)" />
-                  <button type="submit">Mark done</button>
-                </form>
-              </div>
-            </div>
-          ))
-        )}
-      </section>
-
-      <section className="compose">
-        {saved ? <div className="notice ok">{saved === "duplicate" ? "They already know that." : "Saved. Both will see it in their next chat."}</div> : null}
-        {error ? <div className="notice err">{error}</div> : null}
-        <form action={quickNoteAction}>
-          <Hidden name="return" value={ret} />
-          <div className="compose-tabs">
-            <label>
-              <input type="radio" name="mode" value="note" defaultChecked />
-              <span>Remember</span>
-            </label>
-            <label>
-              <input type="radio" name="mode" value="todo" />
-              <span>To do</span>
-            </label>
-          </div>
-          <p className="compose-lede">Tell both of them something</p>
-          <textarea name="text" required maxLength={20000} placeholder="I'm off the week of Dec 22, don't schedule anything." />
-          <div className="who">
-            <span>For</span>
-            <label>
-              <input type="radio" name="for" value="chatgpt" />
-              <b>ChatGPT</b>
-            </label>
-            <label>
-              <input type="radio" name="for" value="claude" />
-              <b>Claude</b>
-            </label>
-            <label>
-              <input type="radio" name="for" value="any" defaultChecked />
-              <b>Either</b>
-            </label>
-          </div>
-          <div className="compose-row">
-            <input className="proj" name="area" list="areas" placeholder="Project (optional)" />
-            <datalist id="areas">
-              {data.areas.map((a) => (
-                <option key={a} value={a} />
-              ))}
-            </datalist>
-            <button type="reset" className="outline">
-              Reset
+          <form method="post" action="/api/auth/logout">
+            <button className="btn ghost" type="submit">
+              Sign out
             </button>
-            <button type="submit" className="dark">
-              Save for both
-            </button>
-          </div>
-        </form>
-      </section>
-
-      {data.statuses.length ? (
-        <section className="card">
-          <div className="card-head">
-            <h2>Where your projects stand</h2>
-          </div>
-          <div className="projects">
-            {data.statuses.map((s) => (
-              <a className="project" key={s.id} href={link({ area: s.area }, "#memory")}>
-                <span className="proj-badge">{projectName(s.area).slice(0, 1)}</span>
-                <b>{projectName(s.area)}</b>
-                <span className="small">{s.title}</span>
-                <span className="muted small">
-                  {source(s.author).name}, {ago(s.created_at)}
-                </span>
-              </a>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="card" id="memory">
-        <div className="card-head">
-          <h2>{filters.archived ? "Hidden items" : "What they remember"}</h2>
-          <form className="search" method="get" action="/#memory">
-            <Icon d={ICONS.search} />
-            <input name="q" placeholder="Search" defaultValue={filters.q} />
           </form>
         </div>
-        <div className="chips">
-          <a className={`chip${!filters.kind ? " on" : ""}`} href={link({ kind: undefined }, "#memory")}>
-            All
-          </a>
-          {KINDS.map((k) => (
-            <a key={k} className={`chip${filters.kind === k ? " on" : ""}`} href={link({ kind: k }, "#memory")}>
-              {KIND_LABEL[k].plural}
+      </header>
+
+      <div className="grid">
+        <section className="card conn">
+          <div className="card-head">
+            <h2>Connections</h2>
+            <span className="hint">Green means it read the notebook in the last 3 days</span>
+          </div>
+          <div className="wiring">
+            <div className="hub">
+              <RelayLogo size={44} />
+            </div>
+            <div className="wires" aria-hidden>
+              <svg viewBox="0 0 300 60" preserveAspectRatio="none">
+                {sides.map((s, i) => {
+                  const x = [50, 150, 250][i];
+                  const d = `M150 0 C150 30, ${x} 26, ${x} 60`;
+                  return (
+                    <g key={s.reader} className={`w ${s.state}`}>
+                      <path className="w-base" d={d} vectorEffect="non-scaling-stroke" />
+                      <path className="w-flow" d={d} vectorEffect="non-scaling-stroke" />
+                    </g>
+                  );
+                })}
+              </svg>
+              {sides.map((s, i) => (s.state === "off" ? <span key={s.reader} className="break" style={{ left: `${[34, 50, 66][i]}%` }} /> : null))}
+            </div>
+            <div className="ends">
+              {sides.map((s) => (
+                <div className={`end ${s.state}`} key={s.reader}>
+                  <div className="end-top">
+                    <Logo service={s.service} size={30} />
+                    <b>{s.name}</b>
+                    <span className={`pill ${s.state}`}>
+                      <i />
+                      {STATE_WORD[s.state]}
+                    </span>
+                  </div>
+                  <span className="end-meta">{s.state === "off" ? s.fix : `Checked in ${ago(s.last)} · ${s.reads} reads · ${s.saves} saved`}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="card compose">
+          <form action={quickNoteAction}>
+            <Hidden name="return" value={ret} />
+            <div className="card-head">
+              <h2>Tell both of them</h2>
+              <div className="seg">
+                <label>
+                  <input type="radio" name="mode" value="note" defaultChecked />
+                  <span>Remember</span>
+                </label>
+                <label>
+                  <input type="radio" name="mode" value="todo" />
+                  <span>To do</span>
+                </label>
+              </div>
+            </div>
+            {saved ? <div className="notice ok">{saved === "duplicate" ? "They already know that." : "Saved. Both will see it next chat."}</div> : null}
+            {error ? <div className="notice err">{error}</div> : null}
+            <textarea name="text" required maxLength={20000} placeholder="I'm off the week of Dec 22, don't schedule anything." />
+            <div className="who">
+              <span>For</span>
+              <label>
+                <input type="radio" name="for" value="chatgpt" />
+                <b>ChatGPT</b>
+              </label>
+              <label>
+                <input type="radio" name="for" value="claude" />
+                <b>Claude</b>
+              </label>
+              <label>
+                <input type="radio" name="for" value="any" defaultChecked />
+                <b>Either</b>
+              </label>
+            </div>
+            <div className="compose-row">
+              <input name="area" list="areas" placeholder="Project (optional)" />
+              <datalist id="areas">
+                {data.areas.map((a) => (
+                  <option key={a} value={a} />
+                ))}
+              </datalist>
+              <button type="submit" className="btn primary">
+                Save for both
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section className="card memory" id="memory">
+          <div className="card-head">
+            <h2>{filters.archived ? "Hidden items" : "What they remember"}</h2>
+            <form className="search" method="get" action="/">
+              <Icon d={ICONS.search} />
+              <input name="q" placeholder="Search" defaultValue={filters.q} />
+            </form>
+          </div>
+          <div className="chips">
+            <a className={`chip${!filters.kind ? " on" : ""}`} href={link({ kind: undefined })}>
+              All
             </a>
-          ))}
-        </div>
-        {data.areas.length > 1 ? (
-          <div className="chips soft">
-            <a className={`chip${!filters.area ? " on" : ""}`} href={link({ area: undefined }, "#memory")}>
-              All projects
-            </a>
-            {data.areas.map((a) => (
-              <a key={a} className={`chip${filters.area === a ? " on" : ""}`} href={link({ area: a }, "#memory")}>
-                {projectName(a)}
+            {KINDS.map((k) => (
+              <a key={k} className={`chip${filters.kind === k ? " on" : ""}`} href={link({ kind: k })}>
+                {KIND_LABEL[k].plural}
               </a>
             ))}
-          </div>
-        ) : null}
-        {filtered ? (
-          <p className="muted small">
-            {data.total} found · <a className="lime" href="/#memory">Show everything</a>
-          </p>
-        ) : null}
-        <div className="table">
-          <div className="tr th">
-            <span>What</span>
-            <span>Type</span>
-            <span>Saved by</span>
-            <span>When</span>
-            <span>Project</span>
-            <span />
-          </div>
-          {data.entries.length === 0 ? (
-            <p className="empty">{filtered ? "Nothing matches that." : "Nothing saved yet."}</p>
-          ) : (
-            data.entries.map((e) => <Row key={e.id} e={e} ret={ret} />)
-          )}
-        </div>
-        <div className="table-foot">
-          {data.total > data.entries.length ? (
-            <a className="lime" href={`/?${more}#memory`}>
-              See more ({data.total - data.entries.length} left)
-            </a>
-          ) : (
-            <span />
-          )}
-          <span className="muted small">
-            {data.counts.active} remembered
-            {data.counts.archived ? (
-              <>
-                {" · "}
-                <a className="lime" href={filters.archived ? "/#memory" : "/?archived=1#memory"}>
-                  {filters.archived ? "back to everything" : `${data.counts.archived} hidden`}
-                </a>
-              </>
+            {filtered ? (
+              <a className="chip clear" href="/">
+                Clear ({data.total})
+              </a>
             ) : null}
-            {" · "}Nightly tidy up {data.upkeep ? ago(data.upkeep.ran_at) : "runs at 2 AM"}
-          </span>
+          </div>
+          <div className="table">
+            <div className="tr th">
+              <span>What</span>
+              <span>Type</span>
+              <span>By</span>
+              <span>Project</span>
+              <span>When</span>
+              <span />
+            </div>
+            <div className="tbody">
+              {data.entries.length === 0 ? (
+                <p className="empty">{filtered ? "Nothing matches that." : "Nothing saved yet."}</p>
+              ) : (
+                data.entries.map((e) => <Row key={e.id} e={e} ret={ret} />)
+              )}
+              {data.total > data.entries.length ? (
+                <a className="more" href={`/?${more}`}>
+                  Load more ({data.total - data.entries.length} left)
+                </a>
+              ) : null}
+            </div>
+          </div>
+          <div className="table-foot">
+            <span>
+              {data.counts.active} remembered
+              {data.counts.archived ? (
+                <>
+                  {" · "}
+                  <a href={filters.archived ? "/" : "/?archived=1"}>{filters.archived ? "Back to everything" : `${data.counts.archived} hidden`}</a>
+                </>
+              ) : null}
+            </span>
+            <span>Nightly tidy up {data.upkeep ? ago(data.upkeep.ran_at) : "runs at 2 AM"}</span>
+          </div>
+        </section>
+
+        <div className="stack">
+          <section className="card waiting">
+            <div className="card-head">
+              <h2>Waiting on someone</h2>
+              <span className="count">{data.openHandoffs.length}</span>
+            </div>
+            <div className="scroll">
+              {data.openHandoffs.length === 0 ? (
+                <p className="empty">Nothing waiting. Work passed between them shows up here.</p>
+              ) : (
+                data.openHandoffs.map((e) => (
+                  <div className="wait" key={e.id}>
+                    <div className="wait-who">
+                      <Logo service={source(e.author).cls} size={22} />
+                      <span>→</span>
+                      <Logo service={e.assignee === "chatgpt" ? "gpt" : e.assignee === "claude" ? "claude" : "you"} size={22} />
+                    </div>
+                    <div className="wait-main">
+                      <b>{e.title}</b>
+                      <span className="muted">
+                        {source(e.author).name} asked {assigneeName(e.assignee)} · {ago(e.created_at)}
+                      </span>
+                    </div>
+                    <form action={completeAction}>
+                      <Hidden name="id" value={e.id} />
+                      <Hidden name="return" value={ret} />
+                      <button className="btn small" type="submit">
+                        Done
+                      </button>
+                    </form>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          <section className="card projects">
+            <div className="card-head">
+              <h2>Projects</h2>
+              <span className="count">{data.statuses.length}</span>
+            </div>
+            <div className="scroll">
+              {data.statuses.length === 0 ? <p className="empty">No project updates yet.</p> : null}
+              {data.statuses.map((s) => (
+                <a className="proj" key={s.id} href={link({ area: s.area })}>
+                  <span className="proj-badge">{projectName(s.area).slice(0, 1)}</span>
+                  <span className="proj-text">
+                    <b>{projectName(s.area)}</b>
+                    <span className="muted">{s.title}</span>
+                  </span>
+                  <span className="muted when">{ago(s.created_at)}</span>
+                </a>
+              ))}
+            </div>
+          </section>
         </div>
-      </section>
-    </main>
+      </div>
+    </div>
   );
 }
 
@@ -402,24 +380,25 @@ function Row({ e, ret }: { e: EntryRow; ret: string }) {
   return (
     <div className={`tr${e.archived_at ? " dim" : ""}`}>
       <span className="what">
-        <Logo service={src.cls} size={34} />
-        <span>
-          <b>{e.title}</b>
-          {e.body ? <span className="muted small clip">{e.body}</span> : null}
-          {e.completed_at ? (
-            <span className="done small">
-              Done by {actorName(e.completed_by)} {ago(e.completed_at)}
-              {e.completion_note ? `: ${e.completion_note}` : ""}
-            </span>
-          ) : null}
-        </span>
+        <b title={e.body ?? undefined}>{e.title}</b>
+        {e.completed_at ? (
+          <span className="done">
+            Done by {actorName(e.completed_by)} {ago(e.completed_at)}
+            {e.completion_note ? `: ${e.completion_note}` : ""}
+          </span>
+        ) : e.body ? (
+          <span className="muted clip">{e.body}</span>
+        ) : null}
       </span>
       <span>
         <span className={`tag tag-${e.kind}`}>{e.kind === "handoff" && e.handoff_state === "done" ? "Done" : k.label}</span>
       </span>
-      <span className={`by ${src.cls}`}>{src.name}</span>
-      <span className="muted">{ago(e.created_at)}</span>
+      <span className="by">
+        <Logo service={src.cls} size={18} />
+        {src.name}
+      </span>
       <span className="muted">{projectName(e.area)}</span>
+      <span className="muted">{ago(e.created_at)}</span>
       <details className="menu">
         <summary aria-label="More">•••</summary>
         <div className="menu-pop">

@@ -4,22 +4,24 @@
 type P = { size?: number; className?: string; title?: string };
 
 export function RelayLogo({ size = 48, className, title = "Relay" }: P) {
+  const id = "rg-logo";
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} className={className} role="img" aria-label={title}>
       <defs>
-        <linearGradient id="rl-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#d6f97a" />
-          <stop offset="0.55" stopColor="#a8ea5a" />
-          <stop offset="1" stopColor="#6fdcbc" />
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21">
+          <stop offset="0" stopColor="#d4f87a" />
+          <stop offset="1" stopColor="#5fdcb4" />
         </linearGradient>
       </defs>
-      <rect x="0" y="0" width="64" height="64" rx="18" fill="url(#rl-bg)" />
-      {/* two linked rings: two assistants sharing one notebook */}
-      <circle cx="24" cy="32" r="11" fill="none" stroke="#12140f" strokeWidth="5" />
-      <circle cx="40" cy="32" r="11" fill="none" stroke="#12140f" strokeWidth="5" />
-      <path d="M32 24.6a11 11 0 0 1 0 14.8" fill="none" stroke="#d6f97a" strokeWidth="5" strokeLinecap="round" />
-      <circle cx="24" cy="32" r="3.2" fill="#12140f" />
-      <circle cx="40" cy="32" r="3.2" fill="#12140f" />
+      <rect width="64" height="64" rx="16" fill="#111614" />
+      <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="#2a332e" strokeWidth="1.5" />
+      {/* two arrows passing work back and forth */}
+      <g transform="translate(13 13) scale(1.583)" fill="none" stroke={`url(#${id})`} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+        <path d="M21 3v5h-5" />
+        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+        <path d="M8 16H3v5" />
+      </g>
     </svg>
   );
 }
