@@ -24,12 +24,95 @@ export function makadoConnected(): boolean {
 
 export class MakadoError extends Error {}
 
-/** Calls one of Makado's read tools and returns its text, or throws MakadoError with a plain message. */
+/** Calls one of Makado's read tools and returns its text, minus anything from a hidden workspace, or throws MakadoError. */
 export async function makadoLookup(lookup: MakadoLookup, args: Record<string, unknown>, timeoutMs = 20000): Promise<string> {
-  const token = env("MAKADO_TOKEN");
-  if (!token) throw new MakadoError(MAKADO_NOT_CONNECTED);
+  if (!env("MAKADO_TOKEN")) throw new MakadoError(MAKADO_NOT_CONNECTED);
   const tool = MAKADO_READ_TOOLS[lookup];
   if (!tool) throw new MakadoError("Cerebro only reads from Makado.");
+  const started = Date.now();
+  const text = await callMakado(tool, args, timeoutMs);
+  if (!hiddenWords().length) return text;
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  const hidden = await hiddenProjectIds(Math.max(1000, timeoutMs - (Date.now() - started)));
+  return JSON.stringify(withoutHidden(lookup, data, hidden), null, 1);
+}
+
+/**
+ * Workspaces Cerebro leaves out, matched by words in their name. Default "demo", so Makado's sample workspace never
+ * shows up as real plans. MAKADO_HIDE_WORKSPACES takes a comma-separated list; "none" shows every workspace.
+ */
+function hiddenWords(): string[] {
+  const raw = env("MAKADO_HIDE_WORKSPACES") ?? "demo";
+  if (raw.trim().toLowerCase() === "none") return [];
+  return raw.split(",").map((w) => w.trim().toLowerCase()).filter(Boolean);
+}
+
+function isHiddenWorkspace(name: unknown): boolean {
+  if (typeof name !== "string") return false;
+  const n = name.toLowerCase();
+  return hiddenWords().some((w) => n.includes(w));
+}
+
+type Hidden = { ids: Set<string>; titles: string[]; brands: Set<string> };
+/** What's in hidden workspaces (project ids and titles, Demo-only brands). Kept in memory only, for a few minutes. */
+let hiddenCache: { at: number; hidden: Hidden } | null = null;
+async function hiddenProjectIds(timeoutMs: number): Promise<Hidden> {
+  if (hiddenCache && Date.now() - hiddenCache.at < 5 * 60_000) return hiddenCache.hidden;
+  const text = await callMakado("list_projects", { include_published: true, limit: 200 }, timeoutMs);
+  const list = (JSON.parse(text) as { projects?: Array<{ id?: string; title?: string; workspace?: string; brand?: string }> }).projects ?? [];
+  const off = list.filter((p) => p.id && isHiddenWorkspace(p.workspace));
+  const shownBrands = new Set(list.filter((p) => !isHiddenWorkspace(p.workspace)).map((p) => p.brand));
+  const hidden: Hidden = {
+    ids: new Set(off.map((p) => p.id as string)),
+    titles: off.map((p) => p.title ?? "").filter((t) => t.length > 3),
+    brands: new Set(off.map((p) => p.brand ?? "").filter((b) => b && !shownBrands.has(b))),
+  };
+  hiddenCache = { at: Date.now(), hidden };
+  return hidden;
+}
+
+/** Drops every item that belongs to a hidden workspace, anywhere in Makado's answer. */
+function withoutHidden(lookup: MakadoLookup, data: unknown, h: Hidden): unknown {
+  const hidden = h.ids;
+  const gone = (x: unknown) => {
+    if (!x || typeof x !== "object") return false;
+    const o = x as { id?: string; title?: unknown; workspace?: unknown };
+    if (hidden.has(o.id ?? "") || isHiddenWorkspace(o.workspace)) return true;
+    return (o.id ?? "").startsWith("brand:") && typeof o.title === "string" && h.brands.has(o.title);
+  };
+  if (lookup === "project" && data && typeof data === "object") {
+    const d = data as { id?: string; metadata?: { workspace?: unknown; projects?: unknown[] } };
+    const meta = d.metadata;
+    const brandAllHidden = Array.isArray(meta?.projects) && meta.projects.length > 0 && meta.projects.every(gone);
+    if (gone(d) || isHiddenWorkspace(meta?.workspace) || brandAllHidden)
+      return { note: "That's in Roger's Demo workspace, which Cerebro leaves out. It isn't a real plan." };
+    const out = walk(data) as { text?: unknown };
+    if (typeof out.text === "string")
+      out.text = out.text.split("\n").filter((line) => !h.titles.some((t) => line.includes(t))).join("\n");
+    return out;
+  }
+  return walk(data);
+
+  function walk(x: unknown): unknown {
+    if (Array.isArray(x)) return x.filter((i) => !gone(i)).map(walk);
+    if (x && typeof x === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(x)) out[k] = walk(v);
+      if (typeof out.count === "number" && Array.isArray(out.projects)) out.count = out.projects.length;
+      return out;
+    }
+    return x;
+  }
+}
+
+async function callMakado(tool: string, args: Record<string, unknown>, timeoutMs: number): Promise<string> {
+  const token = env("MAKADO_TOKEN");
+  if (!token) throw new MakadoError(MAKADO_NOT_CONNECTED);
   const url = env("MAKADO_MCP_URL") ?? "https://makado.app/api/mcp";
   let res: Response;
   try {
