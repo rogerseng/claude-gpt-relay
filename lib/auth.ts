@@ -53,7 +53,7 @@ export function actorFromRequest(req: Request): Actor {
   const m = header.match(/^Bearer\s+(.+)$/i);
   const assistant = assistantForToken(m?.[1]?.trim());
   if (!assistant) {
-    throw new RelayError(401, "unauthorized", "Missing or invalid Relay token. Send Authorization: Bearer <token>.");
+    throw new RelayError(401, "unauthorized", "Missing or invalid Cerebro token. Send Authorization: Bearer <token>.");
   }
   const url = new URL(req.url);
   return makeActor(assistant, url.searchParams.get("surface") ?? req.headers.get("x-relay-surface"));

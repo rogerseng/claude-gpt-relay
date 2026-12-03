@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { isSignedIn } from "@/lib/session";
+import { CerebroLogo } from "@/lib/art";
 
 export const dynamic = "force-dynamic";
 
@@ -8,12 +9,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { error } = await searchParams;
   return (
     <main className="login">
-      <div className="panel">
-        <h1>Relay</h1>
+      <div className="panel card">
+        <CerebroLogo size={64} />
+        <h1>Cerebro</h1>
         <p className="muted" style={{ marginTop: 0 }}>
-          The shared notebook that keeps ChatGPT and Claude in sync. Sign in once and this browser stays signed in for a year.
+          The shared memory that keeps GPT and Claude in sync. Sign in once and this browser stays signed in for a year.
         </p>
-        {error ? <div className="notice err">That password didn&apos;t work.</div> : null}
+        {error ? <div className="notice err" role="alert">That password didn&apos;t work.</div> : null}
         <form method="post" action="/api/auth/login">
           <div className="field">
             <label htmlFor="password">Password (in 1Password, note "Claude GPT Relay")</label>

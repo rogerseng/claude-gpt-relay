@@ -6,12 +6,12 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 20;
 
 const SIDES = [
-  { reader: "chatgpt:jarvis", who: "jarvis", name: "Jarvis", where: "ChatGPT" },
-  { reader: "claude:app", who: "cody", name: "Cody", where: "Claude app" },
-  { reader: "claude:code", who: "cody", name: "Cody", where: "Claude Code" },
+  { reader: "chatgpt:jarvis", who: "jarvis", name: "GPT", where: "ChatGPT" },
+  { reader: "claude:app", who: "cody", name: "Claude", where: "Claude app" },
+  { reader: "claude:code", who: "cody", name: "Claude", where: "Claude Code" },
 ] as const;
 
-const NAME: Record<string, string> = { chatgpt: "Jarvis", claude: "Cody", roger: "You", any: "Either" };
+const NAME: Record<string, string> = { chatgpt: "GPT", claude: "Claude", roger: "You", any: "Either" };
 
 /** What the Mac widget shows: who is connected, what's waiting, and the latest few things saved. Read only. */
 export async function GET(req: Request) {
@@ -44,7 +44,7 @@ export async function GET(req: Request) {
       generatedAt: new Date(),
       connections,
       waiting: waiting.map((w) => ({ title: w.title, from: NAME[w.author] ?? w.author, to: NAME[w.assignee ?? "any"] ?? "Either", at: w.created_at })),
-      recent: recent.map((r) => ({ title: r.title, by: NAME[r.author] ?? "Relay", who: r.author, kind: r.kind, at: r.created_at })),
+      recent: recent.map((r) => ({ title: r.title, by: NAME[r.author] ?? "Cerebro", who: r.author, kind: r.kind, at: r.created_at })),
       remembered: counts[0]?.active ?? 0,
     },
     200,

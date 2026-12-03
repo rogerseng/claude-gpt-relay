@@ -7,5 +7,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   const { path } = await params;
   const shown = path.map((p) => (p.startsWith("relay_") ? "[token]" : p)).join("/");
   console.log(`well-known GET /${shown} -> 404 ua=${(req.headers.get("user-agent") ?? "-").slice(0, 60)}`);
-  return json({ error: "not_found", message: "Relay does not use OAuth. Put the token in the connector URL." }, 404);
+  return json({ error: "not_found", message: "Cerebro does not use OAuth. Put the token in the connector URL." }, 404);
 }

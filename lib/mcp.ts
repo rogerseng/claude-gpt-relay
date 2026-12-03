@@ -21,21 +21,21 @@ import { formatWhen, readerName } from "./briefing";
 const SIDES = {
   claude: {
     key: "claude",
-    name: "Cody",
-    intro: `Relay is the shared memory between you (Claude, whom Roger calls "Cody") and ChatGPT (Roger's business assistant, whom he calls "Jarvis"). Answer to either name.`,
+    name: "Claude",
+    intro: `Cerebro (formerly Relay) is the shared memory between you (Claude) and GPT, Roger's business assistant in ChatGPT. Older notes may call you Cody and GPT Jarvis or Kendall; those mean the same assistants.`,
   },
   chatgpt: {
     key: "chatgpt",
-    name: "Jarvis",
-    intro: `You are Jarvis, Roger's business assistant in ChatGPT, for business, planning, brand deals and content (YouTube videos, scripts, posting). Relay is the shared memory between you and Claude, whom Roger calls "Cody" (code, app builds, long documents, anything technical).`,
+    name: "GPT",
+    intro: `You are GPT, Roger's business assistant in ChatGPT, for business, planning, brand deals and content (YouTube videos, scripts, posting). Cerebro (formerly Relay) is the shared memory between you and Claude (code, app builds, long documents, anything technical). Older notes may call you Jarvis or Kendall and Claude Cody.`,
   },
 } as const;
 
-/** Relay's instructions, written for whichever assistant is connecting. */
+/** Cerebro's instructions, written for whichever assistant is connecting. */
 export function mcpInstructions(actor: Pick<Actor, "assistant">): string {
   const me = actor.assistant === "chatgpt" ? SIDES.chatgpt : SIDES.claude;
-  const other = actor.assistant === "chatgpt" ? { key: "claude", name: "Cody" } : { key: "chatgpt", name: "Jarvis" };
-  return `${me.intro} Roger uses both, and Relay keeps you up to date with each other so he never has to copy anything between you.
+  const other = actor.assistant === "chatgpt" ? { key: "claude", name: "Claude" } : { key: "chatgpt", name: "GPT" };
+  return `${me.intro} Roger uses both, and Cerebro keeps you up to date with each other so he never has to copy anything between you. The tools keep their relay_ names so nothing that already uses them breaks.
 
 1. Check in first. At the start of any work conversation (business, a project, planning, content, code), call relay_briefing before your first substantive reply. It shows handoffs assigned to you, what ${other.name} or Roger saved since your last check, each project's status, and Roger's standing preferences. Follow the preferences. Skip it only for quick, unrelated questions.
 
@@ -51,7 +51,7 @@ export function mcpInstructions(actor: Pick<Actor, "assistant">): string {
 
 4. If you save something wrong, archive it with relay_archive. When a fact or preference changes, save the new one with supersedes set to the old ID.
 
-Never save passwords, API keys, tokens, or card, bank or government ID numbers. If Roger says "save that to Relay", save it right away.`;
+Never save passwords, API keys, tokens, or card, bank or government ID numbers. If Roger says "save that to Cerebro" (or Relay), save it right away.`;
 }
 
 export const MCP_INSTRUCTIONS = mcpInstructions({ assistant: "claude" });
@@ -75,20 +75,35 @@ async function guarded(fn: () => Promise<ReturnType<typeof text>>) {
   } catch (err) {
     if (err instanceof RelayError) return fail(err.message);
     console.error(err);
-    return fail("Relay hit an unexpected error. Try again in a moment.");
+    return fail("Cerebro hit an unexpected error. Try again in a moment.");
   }
 }
 
+/**
+ * The relay_* tool names are permanent: Claude Code permissions, scheduled tasks and GPT's instructions use them.
+ * Set CEREBRO_TOOL_ALIASES=1 to also offer each tool as cerebro_* (same handler) once clients are ready to move.
+ */
+function withCerebroAliases(server: McpServer): McpServer {
+  if (process.env.CEREBRO_TOOL_ALIASES !== "1") return server;
+  const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  (server as unknown as { registerTool: (...a: unknown[]) => unknown }).registerTool = (name: unknown, ...rest: unknown[]) => {
+    const out = register(name, ...rest);
+    if (typeof name === "string" && name.startsWith("relay_")) register(name.replace(/^relay_/, "cerebro_"), ...rest);
+    return out;
+  };
+  return server;
+}
+
 export function buildMcpServer(actor: Actor): McpServer {
-  const server = new McpServer({ name: "relay", title: "Claude GPT Relay", version: "1.0.0" }, { instructions: mcpInstructions(actor) });
-  const otherName = actor.assistant === "chatgpt" ? "Cody" : "Jarvis";
+  const server = withCerebroAliases(new McpServer({ name: "relay", title: "Cerebro", version: "1.1.0" }, { instructions: mcpInstructions(actor) }));
+  const otherName = actor.assistant === "chatgpt" ? "Claude" : "GPT";
 
   server.registerTool(
     "relay_briefing",
     {
-      title: "Relay briefing",
+      title: "Cerebro intelligence briefing",
       description:
-        "Check in with Relay. Call this at the start of every work conversation, before your first substantive reply. " +
+        "Check in with Cerebro. Call this at the start of every work conversation, before your first substantive reply. " +
         `Returns handoffs assigned to you, everything ${otherName} or Roger saved since your last check, project status, and Roger's standing preferences.`,
       inputSchema: {
         peek: z.boolean().optional().describe("true to look without marking items as seen. Normally leave this off."),
@@ -101,7 +116,7 @@ export function buildMcpServer(actor: Actor): McpServer {
   server.registerTool(
     "relay_save",
     {
-      title: "Save to Relay",
+      title: "Save to Cerebro",
       description:
         `Save something to the shared memory so ${otherName} (and future you) knows it. Do this on your own, without being asked, ` +
         "whenever a decision is made, a project's status changes, you learn a durable fact, Roger states a preference, " +
@@ -120,7 +135,7 @@ export function buildMcpServer(actor: Actor): McpServer {
     async (args) =>
       guarded(async () => {
         const r = await saveEntry(actor, args);
-        if (r.duplicate) return text(`Already in Relay as [${shortId(r.entry.id)}]. Nothing new saved.`);
+        if (r.duplicate) return text(`Already in Cerebro as [${shortId(r.entry.id)}]. Nothing new saved.`);
         let msg = `Saved [${shortId(r.entry.id)}] ${r.entry.kind} · ${r.entry.area} · ${r.entry.title}`;
         if (r.entry.kind === "handoff") msg += `\nAssigned to ${r.entry.assignee}. It will show up in their next briefing.`;
         if (r.superseded) msg += `\nArchived the entry it replaces: [${shortId(r.superseded.id)}] ${r.superseded.title}`;
@@ -131,7 +146,7 @@ export function buildMcpServer(actor: Actor): McpServer {
   server.registerTool(
     "relay_search",
     {
-      title: "Search Relay",
+      title: "Search Cerebro",
       description:
         "Search the shared memory by words, kind, area or author. Use it before answering questions about past decisions, " +
         "rates, dates or project history, and to find an ID to complete or archive.",
@@ -158,7 +173,7 @@ export function buildMcpServer(actor: Actor): McpServer {
   server.registerTool(
     "relay_get",
     {
-      title: "Get a Relay entry",
+      title: "Get a Cerebro entry",
       description: "Read one entry in full by its ID (the first 8 characters are enough).",
       inputSchema: { id: z.string().min(8).max(36) },
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -187,7 +202,7 @@ export function buildMcpServer(actor: Actor): McpServer {
   server.registerTool(
     "relay_archive",
     {
-      title: "Archive a Relay entry",
+      title: "Archive a Cerebro entry",
       description: "Hide an entry that was saved by mistake or is no longer true. It stays searchable with include_archived and can be restored from the dashboard.",
       inputSchema: {
         id: z.string().min(8).max(36),

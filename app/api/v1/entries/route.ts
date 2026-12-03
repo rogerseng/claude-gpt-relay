@@ -10,7 +10,7 @@ export const POST = withActor(async (req, actor) => {
     {
       ok: true,
       duplicate: r.duplicate,
-      message: r.duplicate ? "Already in Relay. Nothing new saved." : `Saved ${r.entry.kind} ${r.entry.id.slice(0, 8)}.`,
+      message: r.duplicate ? "Already in Cerebro. Nothing new saved." : `Saved ${r.entry.kind} ${r.entry.id.slice(0, 8)}.`,
       entry: serializeEntry(r.entry),
       superseded: r.superseded ? serializeEntry(r.superseded) : null,
     },

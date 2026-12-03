@@ -58,7 +58,7 @@ enum RelayConfig {
 }
 
 enum RelayClient {
-    /// Tries up to 3 times, so one slow or dropped request doesn't show "Can't reach Relay".
+    /// Tries up to 3 times, so one slow or dropped request doesn't show "Can't reach Cerebro".
     static func fetch() async throws -> RelayFeed {
         var lastError: Error = URLError(.unknown)
         for attempt in 0..<3 {
@@ -92,14 +92,15 @@ enum RelayClient {
 /* ---------- Colors and helpers ---------- */
 
 extension Color {
-    static let jarvis = Color(red: 0.776, green: 0.953, blue: 0.420)   // lime
-    static let cody = Color(red: 0.498, green: 0.902, blue: 0.769)     // mint
-    static let relayOK = Color(red: 0.561, green: 0.890, blue: 0.416)  // green: connected
-    static let relayWarn = Color(red: 0.949, green: 0.722, blue: 0.294)
-    static let relayBad = Color(red: 1.0, green: 0.380, blue: 0.349)   // red: not connected
-    static let relayBG = Color(red: 0.086, green: 0.094, blue: 0.106)
-    static let relayPanel = Color(red: 0.125, green: 0.137, blue: 0.153)
-    static let relayInk = Color(red: 0.07, green: 0.08, blue: 0.06)
+    static let jarvis = Color(red: 0.384, green: 0.875, blue: 1.000)   // neural blue: GPT
+    static let cody = Color(red: 0.545, green: 0.361, blue: 0.965)     // violet: Claude
+    static let relayOK = Color(red: 0.369, green: 0.902, blue: 0.659)  // green: connected
+    static let relayWarn = Color(red: 0.961, green: 0.741, blue: 0.310)
+    static let relayBad = Color(red: 1.000, green: 0.420, blue: 0.420)   // red: not connected
+    static let relayBG = Color(red: 0.031, green: 0.055, blue: 0.114)     // Cerebro navy
+    static let relayPanel = Color(red: 0.067, green: 0.118, blue: 0.200)  // graphite
+    static let relayIce = Color(red: 0.898, green: 0.961, blue: 1.000)    // ice white
+    static let relayInk = Color(red: 0.031, green: 0.055, blue: 0.114)
 }
 
 extension RelayFeed.Connection {
@@ -107,11 +108,11 @@ extension RelayFeed.Connection {
     var stateColor: Color { state == "live" ? .relayOK : state == "quiet" ? .relayWarn : .relayBad }
     var stateWord: String { state == "live" ? "Connected" : state == "quiet" ? "Quiet" : "Not connected" }
     var stateSymbol: String { state == "live" ? "checkmark" : state == "quiet" ? "exclamationmark" : "xmark" }
-    var character: String { who == "jarvis" ? "Jarvis" : "Cody" }
+    var character: String { who == "jarvis" ? "GPT" : "Claude" }
     var serviceIcon: String { who == "jarvis" ? "ChatGPTIcon" : "ClaudeIcon" }
     var shortWhere: String { label }
     /// On screen the assistants are named by their app.
-    var label: String { self.where == "Claude app" ? "Claude" : self.where }
+    var label: String { self.where == "Claude app" ? "Claude" : self.where == "ChatGPT" ? "GPT" : self.where }
 }
 
 func relayAgo(_ d: Date?) -> String {

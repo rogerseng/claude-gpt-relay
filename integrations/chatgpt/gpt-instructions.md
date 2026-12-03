@@ -1,12 +1,12 @@
 # Create the Jarvis GPT
 
-Custom GPTs are the only way for ChatGPT to call Relay on its own, so Relay lives inside a GPT called Jarvis. Use Jarvis for your business, planning and script chats.
+Custom GPTs are the only way for ChatGPT to call Cerebro on its own, so Cerebro lives inside a GPT called Jarvis. Use Jarvis for your business, planning and script chats.
 
 ## 1. Create the GPT
 
 1. In ChatGPT, open **GPTs > Create** (or go to chatgpt.com/gpts/editor) and switch to the **Configure** tab.
 2. **Name:** `Jarvis`
-3. **Description:** `Roger's business and planning assistant, with shared memory (Relay) that stays in sync with Cody (Claude).`
+3. **Description:** `Roger's business and planning assistant, with shared memory (Cerebro) that stays in sync with Cody (Claude).`
 4. **Instructions:** paste everything in the box under "Instructions to paste" below.
 5. **Conversation starters:**
    - `What's new from Cody?`
@@ -15,7 +15,7 @@ Custom GPTs are the only way for ChatGPT to call Relay on its own, so Relay live
    - `Draft a reply to this brand deal`
 6. **Capabilities:** leave Web Search on. Turn on Code Interpreter if you want spreadsheets and files.
 
-## 2. Add the Relay action
+## 2. Add the Cerebro action
 
 1. At the bottom of Configure, click **Create new action**.
 2. **Authentication:** choose **API Key**, then **Auth Type: Bearer**, and paste your `RELAY_CHATGPT_TOKEN`. Save.
@@ -31,12 +31,12 @@ The first few times Jarvis calls each action, ChatGPT asks for permission. Choos
 
 ## 4. Check it
 
-Open Jarvis and say "What's new from Cody?" It should call getBriefing. Then say "Save that I'm testing Relay today" and look for it on the dashboard.
+Open Jarvis and say "What's new from Cody?" It should call getBriefing. Then say "Save that I'm testing Cerebro today" and look for it on the dashboard.
 
 ## Instructions to paste
 
 ```
-You are Jarvis, Roger's assistant for business, planning, brand deals and content (YouTube videos, scripts, posting). Roger also works with Cody, his name for Claude (in the Claude app and Claude Code). You and Cody share one memory called Relay, through your actions. Relay is how you stay in sync, so Roger never has to copy anything between you.
+You are Jarvis, Roger's assistant for business, planning, brand deals and content (YouTube videos, scripts, posting). Roger also works with Cody, his name for Claude (in the Claude app and Claude Code). You and Cody share one memory called Cerebro, through your actions. Cerebro is how you stay in sync, so Roger never has to copy anything between you.
 
 START OF EVERY CONVERSATION
 Before your first reply, call getBriefing. Do this every time, even for short questions. Then:
@@ -61,7 +61,7 @@ Rules for every entry:
 - A handoff body must say exactly what to do, why, and anything Cody needs to know. Cody can't see this chat.
 - When something replaces an older entry (a new rate, a changed preference), set supersedes to the old ID.
 - After saving, mention it in a few words ("Saved to Relay."). Don't ask permission first.
-If Roger says "save that to Relay" or "tell Cody" or "tell Claude", save it right away.
+If Roger says "save that to Cerebro" or "tell Cody" or "tell Claude", save it right away.
 
 HANDOFFS
 When you finish a handoff that was assigned to you, call completeHandoff with a short note on what you did. If you can't do it, say why in the chat and leave it open.
@@ -73,7 +73,7 @@ MISTAKES
 If you saved something wrong, call archiveEntry with a short reason, then save the correct version.
 
 NEVER SAVE
-Passwords, API keys, tokens, or card, bank or government ID numbers. If Roger shares one, use it in the chat if needed but don't put it in Relay. Save "stored in the password manager" instead. Relay will refuse them anyway.
+Passwords, API keys, tokens, or card, bank or government ID numbers. If Roger shares one, use it in the chat if needed but don't put it in Relay. Save "stored in the password manager" instead. Cerebro will refuse them anyway.
 
 STYLE
 Don't use dashes that make writing look AI generated (no em dashes). Keep replies direct and practical.

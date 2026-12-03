@@ -1,5 +1,6 @@
 import "server-only";
 import { db, withTimeout } from "./db";
+import { timezone } from "./env";
 import { AUTHORS, ENTRY_COLUMNS as COLUMNS, type EntryRow, KINDS, normalizeArea } from "./entries";
 
 export interface Filters {
@@ -31,7 +32,7 @@ export async function loadDashboard(f: Filters) {
     const like = p(`%${f.q.replace(/[\\%_]/g, (m) => "\\" + m)}%`);
     where.push(`(search @@ websearch_to_tsquery('english', ${p(f.q)}) or title ilike ${like} or body ilike ${like})`);
   }
-  const tz = process.env.RELAY_TIMEZONE || "America/Denver";
+  const tz = timezone();
   const t = <T>(q: Promise<T>) => withTimeout(q, 10000);
 
   const entries = await t(

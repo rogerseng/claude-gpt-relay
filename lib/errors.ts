@@ -13,5 +13,5 @@ export function errorPayload(err: unknown): { status: number; body: { ok: false;
     return { status: err.status, body: { ok: false, error: err.code, message: err.message } };
   }
   console.error(err);
-  return { status: 500, body: { ok: false, error: "server_error", message: "Relay hit an unexpected error. Try again in a moment." } };
+  return { status: 500, body: { ok: false, error: "server_error", message: "Cerebro hit an unexpected error. Try again in a moment." } };
 }

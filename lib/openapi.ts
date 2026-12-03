@@ -79,7 +79,7 @@ export function openApiSpec(serverUrl: string) {
   return {
     openapi: "3.1.0",
     info: {
-      title: "Claude GPT Relay",
+      title: "Cerebro (formerly Claude GPT Relay)",
       version: "1.0.0",
       description: "Shared memory between ChatGPT and Claude for Roger. Read the briefing first, then save decisions, status, facts, preferences and handoffs as you go.",
     },

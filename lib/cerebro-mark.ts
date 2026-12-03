@@ -1,0 +1,7 @@
+/** Cerebro's original mark: concentric neural rings with GPT (left, blue) and Claude (right, violet) wired into one core.
+    Shared by the page logo, the favicon and the app icon so they always match. */
+export const CEREBRO_COLORS = { navy: "#080E1D", graphite: "#111E33", blue: "#62DFFF", violet: "#8B5CF6", ice: "#E5F5FF" } as const;
+
+export function cerebroMarkSvg(size: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}"><defs><linearGradient id="cg" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#62DFFF"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient><radialGradient id="cc" cx="32" cy="32" r="30" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#16294A"/><stop offset="1" stop-color="#080E1D"/></radialGradient></defs><rect width="64" height="64" rx="15" fill="url(#cc)"/><rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#22365A" stroke-width="1.5"/><g fill="none" stroke="url(#cg)" stroke-linecap="round"><circle cx="32" cy="32" r="21" stroke-width="2" stroke-dasharray="26 7"/><circle cx="32" cy="32" r="14" stroke-width="2.2" stroke-dasharray="18 5" transform="rotate(40 32 32)"/><circle cx="32" cy="32" r="7" stroke-width="2.4"/><path d="M9 32h9M46 32h9M32 18v-4M32 50v-4" stroke-width="2.2"/></g><circle cx="32" cy="32" r="2.6" fill="#E5F5FF"/><circle cx="8" cy="32" r="3.4" fill="#62DFFF"/><circle cx="56" cy="32" r="3.4" fill="#8B5CF6"/></svg>`;
+}

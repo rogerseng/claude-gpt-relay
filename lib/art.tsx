@@ -1,30 +1,23 @@
-/* Relay's illustrations: the logo and the three characters (Jarvis, Cody, you).
+import { useId } from "react";
+import { cerebroMarkSvg } from "./cerebro-mark";
+
+/* Cerebro's illustrations: the logo and the three characters (Jarvis, Cody, you).
    Plain SVG so they stay sharp at any size and never fail to load. */
 
 type P = { size?: number; className?: string; title?: string };
 
-export function RelayLogo({ size = 48, className, title = "Relay" }: P) {
-  const id = "rg-logo";
-  return (
-    <svg viewBox="0 0 64 64" width={size} height={size} className={className} role="img" aria-label={title}>
-      <defs>
-        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21">
-          <stop offset="0" stopColor="#d4f87a" />
-          <stop offset="1" stopColor="#5fdcb4" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill="#111614" />
-      <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="#2a332e" strokeWidth="1.5" />
-      {/* two arrows passing work back and forth */}
-      <g transform="translate(13 13) scale(1.583)" fill="none" stroke={`url(#${id})`} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-        <path d="M21 3v5h-5" />
-        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-        <path d="M8 16H3v5" />
-      </g>
-    </svg>
-  );
+/** Cerebro's mark as an inline image. Each instance gets its own gradient ids so several can share a page. */
+export function CerebroLogo({ size = 48, className, title = "Cerebro" }: P) {
+  const uid = useId().replace(/:/g, "");
+  const svg = cerebroMarkSvg(size)
+    .replace('<svg xmlns="http://www.w3.org/2000/svg"', `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${title}"${className ? ` class="${className}"` : ""}`)
+    .replace(/id="(cg|cc)"/g, `id="$1${uid}"`)
+    .replace(/url\(#(cg|cc)\)/g, `url(#$1${uid})`);
+  return <span className="mark" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
+
+/** Old name, kept so nothing that imports it breaks. */
+export const RelayLogo = CerebroLogo;
 
 /** Jarvis: a tidy business robot with a bow tie and clipboard. */
 export function JarvisArt({ size = 120, className, title = "Jarvis" }: P) {

@@ -1,4 +1,6 @@
-# Claude GPT Relay
+# Cerebro
+
+> Cerebro was called Relay until Dec 3, 2026. Everything technical kept the old name on purpose so no client breaks: the MCP URL, the relay_* tool names, the `relay` database schema, the RELAY_* settings (CEREBRO_* also works), the relay-briefing.sh hook and the Mac bundle id com.rogerseng.Relay.
 
 *by Sengbot*
 
@@ -6,7 +8,7 @@ One shared memory for Claude and ChatGPT, so they stay up to date with each othe
 
 ```
  Claude app ─┐                                   ┌─ ChatGPT (Jarvis GPT)
- Claude Code ┼── MCP ──►  Relay on Vercel  ◄── Actions ──┘
+ Claude Code ┼── MCP ──►  Cerebro on Vercel  ◄── Actions ──┘
              │            + Supabase Postgres
              └─ hook ──►  (briefing at every session start)
                           + nightly upkeep + your dashboard
@@ -24,8 +26,8 @@ Each assistant keeps its own read receipt, so a briefing only shows what's new t
 | Piece | What happens | How automatic |
 |---|---|---|
 | Claude Code | Session start hook pulls the briefing into context | Fully automatic, every session |
-| Claude app | Relay connector tells Claude to check in at the start of work chats and save as it goes | Automatic once the tools are set to Always allow |
-| ChatGPT | The Jarvis GPT calls getBriefing before its first reply and saves as it goes | Automatic inside Jarvis chats (regular ChatGPT chats don't have Relay) |
+| Claude app | Cerebro connector tells Claude to check in at the start of work chats and save as it goes | Automatic once the tools are set to Always allow |
+| ChatGPT | The Jarvis GPT calls getBriefing before its first reply and saves as it goes | Automatic inside Jarvis chats (regular ChatGPT chats don't have Cerebro) |
 | Nightly upkeep | Archives finished handoffs after 30 days, removes exact duplicates, trims old status history, flags stale handoffs | Runs every night at 2 AM Mountain |
 | Dashboard | See everything both assistants saved, add notes for both, mark handoffs done, archive mistakes | Whenever you open it |
 
@@ -48,9 +50,9 @@ npm install
 npm run setup
 ```
 
-Paste your `DATABASE_URL` when it asks, and press Enter to accept `https://relay.sengbot.com` as Relay's address (or type a different one). The setup:
+Paste your `DATABASE_URL` when it asks, and press Enter to accept `https://relay.sengbot.com` as Cerebro's address (or type a different one). The setup:
 
-- creates Relay's tables in Supabase (so you can skip the SQL Editor step above if you like)
+- creates Cerebro's tables in Supabase (so you can skip the SQL Editor step above if you like)
 - generates `RELAY_CLAUDE_TOKEN`, `RELAY_CHATGPT_TOKEN`, `RELAY_DASHBOARD_PASSWORD` and `CRON_SECRET`
 - saves everything to `.env.local`
 - writes `relay-connect.md`: every URL, token and command for the steps below, already filled in
@@ -73,7 +75,7 @@ Until the domain is live you can use the `*.vercel.app` address Vercel gives you
 
 The nightly job in `vercel.json` is picked up automatically. Vercel sends `CRON_SECRET` with each run. Vercel cron runs on UTC, so `vercel.json` schedules it at 08:00 and 09:00 UTC and only the run that lands on 2 AM Mountain does the work. That keeps it at 2 AM through daylight saving changes.
 
-Vercel's free Hobby plan is meant for personal, non-commercial projects. Relay supports your business, so put it on your Pro team if you already have one for your other apps.
+Vercel's free Hobby plan is meant for personal, non-commercial projects. Cerebro supports your business, so put it on your Pro team if you already have one for your other apps.
 
 ### 4. Starter memory (recommended)
 
@@ -93,7 +95,7 @@ It's safe to run twice: each entry has a key, and running again updates it inste
 
 ### 5. Connect the Claude app
 
-Follow `integrations/claude/standing-instructions.md`. Short version: Settings > Connectors > Add custom connector, URL `https://relay.sengbot.com/mcp/YOUR_RELAY_CLAUDE_TOKEN`, then choose Always allow for the Relay tools.
+Follow `integrations/claude/standing-instructions.md`. Short version: Settings > Connectors > Add custom connector, URL `https://relay.sengbot.com/mcp/YOUR_RELAY_CLAUDE_TOKEN`, then choose Always allow for the Cerebro tools.
 
 ### 6. Connect Claude Code
 
@@ -103,7 +105,7 @@ On the computer where you use Claude Code, in this folder (with the `.env.local`
 npm run connect:claude-code
 ```
 
-That adds the relay MCP server, installs the session start hook and its config (`~/.config/relay/env`), merges the hook and tool permissions into `~/.claude/settings.json` (keeping a backup as `settings.json.before-relay`), and adds the Relay section to `~/.claude/CLAUDE.md`. It's safe to run again. Start a new Claude Code session: the briefing shows up on its own.
+That adds the relay MCP server, installs the session start hook and its config (`~/.config/relay/env`), merges the hook and tool permissions into `~/.claude/settings.json` (keeping a backup as `settings.json.before-relay`), and adds the Cerebro section to `~/.claude/CLAUDE.md`. It's safe to run again. Start a new Claude Code session: the briefing shows up on its own.
 
 <details>
 <summary>Doing it by hand instead</summary>
@@ -123,7 +125,7 @@ Then merge `integrations/claude-code/settings.snippet.json` into `~/.claude/sett
 
 ### 7. Connect ChatGPT (Jarvis)
 
-OpenAI is retiring custom GPTs (December 11, 2026), so Jarvis is a ChatGPT **plugin** that connects to Relay's MCP endpoint with the ChatGPT token, plus a ChatGPT **project** named Jarvis that holds his instructions. Follow `integrations/chatgpt/jarvis-setup.md`.
+OpenAI is retiring custom GPTs (December 11, 2026), so Jarvis is a ChatGPT **plugin** that connects to Cerebro's MCP endpoint with the ChatGPT token, plus a ChatGPT **project** named Jarvis that holds his instructions. Follow `integrations/chatgpt/jarvis-setup.md`.
 
 Use the Jarvis project for your business, planning and script chats. The REST actions and OpenAPI schema still work if you ever want them.
 
@@ -135,10 +137,10 @@ Use the Jarvis project for your business, planning and script chats. The REST ac
 
 ## Security
 
-- Each assistant has its own token, so Relay always knows who saved what, and you can revoke one without touching the other. To rotate one, delete it from `.env.local`, run `npm run setup` to make a new one, update the variable in Vercel, redeploy, and update the connector, the GPT, or Claude Code (`npm run connect:claude-code`).
+- Each assistant has its own token, so Cerebro always knows who saved what, and you can revoke one without touching the other. To rotate one, delete it from `.env.local`, run `npm run setup` to make a new one, update the variable in Vercel, redeploy, and update the connector, the GPT, or Claude Code (`npm run connect:claude-code`).
 - The Claude connector URL contains the token. Treat the whole URL like a password.
 - Tables live in a private `relay` schema with row level security on, so Supabase's public API can't reach them.
-- Relay tells both assistants never to save passwords, keys, or card, bank or government ID numbers, and refuses saves that look like they contain one.
+- Cerebro tells both assistants never to save passwords, keys, or card, bank or government ID numbers, and refuses saves that look like they contain one.
 - The dashboard uses a signed, HTTP only session cookie that lasts a year. Changing `RELAY_DASHBOARD_PASSWORD` signs out every browser.
 
 ## Reference
@@ -164,7 +166,7 @@ Also: `GET /api/health` (no token), `GET /api/v1/openapi.json` (no token), and `
 
 **Surfaces** give each place an assistant runs its own read receipt. The Claude token defaults to `app`, the ChatGPT token to `jarvis`, and Claude Code uses `?surface=code`.
 
-**Optional environment variables:** `RELAY_UPKEEP_HOUR` (local hour for upkeep, default 2; change the `vercel.json` schedules to match) and `RELAY_PUBLIC_URL` (Relay's public address, `https://relay.sengbot.com`; used in the OpenAPI schema and by the setup scripts).
+**Optional environment variables:** `RELAY_UPKEEP_HOUR` (local hour for upkeep, default 2; change the `vercel.json` schedules to match) and `RELAY_PUBLIC_URL` (Cerebro's public address, `https://relay.sengbot.com`; used in the OpenAPI schema and by the setup scripts).
 
 ## Local development
 

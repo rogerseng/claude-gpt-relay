@@ -45,9 +45,9 @@ export function shortId(id: string): string {
 
 export function savedBy(e: Pick<EntryRow, "author" | "surface">): string {
   if (e.author === "roger") return "Roger";
-  if (e.author === "system") return "Relay upkeep";
-  if (e.author === "chatgpt" && e.surface === "jarvis") return "Jarvis";
-  const name = e.author === "claude" ? "Cody" : "Jarvis";
+  if (e.author === "system") return "Cerebro upkeep";
+  if (e.author === "chatgpt" && e.surface === "jarvis") return "GPT";
+  const name = e.author === "claude" ? "Claude" : "GPT";
   return `${name} (${e.surface})`;
 }
 
@@ -132,7 +132,7 @@ export type SearchInput = z.infer<typeof searchInput>;
 export async function resolveEntry(idOrPrefix: string): Promise<EntryRow> {
   const raw = (idOrPrefix ?? "").trim().toLowerCase().replace(/^\[|\]$/g, "");
   if (!/^[0-9a-f-]{8,36}$/.test(raw)) {
-    throw new RelayError(400, "bad_id", `"${idOrPrefix}" is not a Relay ID. Use the full ID or its first 8 characters.`);
+    throw new RelayError(400, "bad_id", `"${idOrPrefix}" is not a Cerebro ID. Use the full ID or its first 8 characters.`);
   }
   const sql = db();
   const rows =
@@ -141,7 +141,7 @@ export async function resolveEntry(idOrPrefix: string): Promise<EntryRow> {
       : await sql.unsafe<EntryRow[]>(`select ${COLUMNS} from relay.entries where id::text like $1 order by created_at limit 2`, [
           raw + "%",
         ]);
-  if (rows.length === 0) throw new RelayError(404, "not_found", `No Relay entry with ID ${idOrPrefix}.`);
+  if (rows.length === 0) throw new RelayError(404, "not_found", `No Cerebro entry with ID ${idOrPrefix}.`);
   if (rows.length > 1) throw new RelayError(409, "ambiguous_id", `More than one entry starts with ${idOrPrefix}. Use more characters.`);
   return rows[0];
 }
@@ -165,7 +165,7 @@ export async function saveEntry(actor: Actor, input: SaveInput, opts: { seedKey?
     throw new RelayError(
       422,
       "looks_sensitive",
-      `This looks like it contains ${secret}. Relay never stores passwords, keys, or card, bank or government ID numbers. ` +
+      `This looks like it contains ${secret}. Cerebro never stores passwords, keys, or card, bank or government ID numbers. ` +
         `Save it without that detail (for example "stored in the password manager").`,
     );
   }

@@ -2,7 +2,7 @@
   "name": "claude-gpt-relay",
   "version": "1.0.0",
   "private": true,
-  "description": "Claude GPT Relay: one shared memory for Claude and ChatGPT.",
+  "description": "Cerebro (formerly Claude GPT Relay): one shared memory for Claude and GPT.",
   "type": "module",
   "engines": {
     "node": ">=20"

@@ -160,13 +160,13 @@ export function formatWhen(iso: string | Date | null, tz = timezone()): string {
   }).format(d);
 }
 
-const ASSISTANT_NAME: Record<string, string> = { claude: "Cody", chatgpt: "Jarvis", roger: "Roger", any: "anyone" };
+const ASSISTANT_NAME: Record<string, string> = { claude: "Claude", chatgpt: "GPT", roger: "Roger", any: "anyone" };
 
 export function readerName(reader: string | null): string {
   if (!reader) return "someone";
   const [a, surface] = reader.split(":");
   if (a === "roger") return "Roger";
-  if (a === "system") return "Relay upkeep";
+  if (a === "system") return "Cerebro upkeep";
   return `${ASSISTANT_NAME[a] ?? a} (${surface})`;
 }
 
@@ -175,7 +175,7 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
   const when = (s: string | null) => formatWhen(s, tz);
   const lines: string[] = [];
   const who = `${ASSISTANT_NAME[b.assistant] ?? b.assistant} (${b.surface})`;
-  lines.push(`# Relay briefing for ${who}`);
+  lines.push(`# Cerebro intelligence briefing for ${who}`);
   const peekNote = b.peek ? " (peek: nothing marked as seen)" : "";
   lines.push(
     b.first_check
@@ -236,7 +236,7 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
   if (opts.toolHint === "rest") {
     lines.push(
       b.reminder,
-      "Claude: use the relay MCP tools (relay_save, relay_complete_handoff, relay_search, relay_get). IDs can be shortened to 8 characters.",
+      "Claude: use the Cerebro MCP tools (relay_save, relay_complete_handoff, relay_search, relay_get). IDs can be shortened to 8 characters.",
     );
   } else {
     lines.push(b.reminder, "Tools: relay_save, relay_complete_handoff, relay_search, relay_get, relay_archive. IDs can be shortened to 8 characters.");

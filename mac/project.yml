@@ -7,8 +7,8 @@ settings:
   base:
     DEVELOPMENT_TEAM: 7L947T2X7R
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.2"
+    CURRENT_PROJECT_VERSION: "3"
     SWIFT_VERSION: "5.0"
 targets:
   Relay:
@@ -22,12 +22,12 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rogerseng.Relay
-        PRODUCT_NAME: Relay
+        PRODUCT_NAME: Cerebro
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: Relay/Relay.entitlements
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Relay
+        INFOPLIST_KEY_CFBundleDisplayName: Cerebro
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
   RelayWidget:
     type: app-extension
@@ -42,7 +42,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: RelayWidget/RelayWidget.entitlements
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Relay
+        INFOPLIST_KEY_CFBundleDisplayName: Cerebro
     info:
       path: RelayWidget/Info.plist
       properties:

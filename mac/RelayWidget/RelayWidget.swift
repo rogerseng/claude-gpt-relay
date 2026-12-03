@@ -52,15 +52,15 @@ struct RelayWidgetView: View {
         .containerBackground(for: .widget) {
             ZStack {
                 Color.relayPanel
-                RadialGradient(colors: [Color.relayOK.opacity(0.18), .clear], center: .topTrailing, startRadius: 0, endRadius: 280)
+                RadialGradient(colors: [Color.jarvis.opacity(0.16), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)
             }
         }
     }
 
     private func header(_ feed: RelayFeed) -> some View {
         HStack(spacing: 6) {
-            Image("RelayLogo").resizable().frame(width: 20, height: 20).clipShape(RoundedRectangle(cornerRadius: 5))
-            Text("Relay").font(.system(size: 14, weight: .semibold))
+            Image("RelayLogo").resizable().frame(width: 20, height: 20)
+            Text("Cerebro").font(.system(size: 14, weight: .semibold))
             Spacer()
             VerdictLine(connections: feed.connections)
         }
@@ -69,8 +69,8 @@ struct RelayWidgetView: View {
     private func small(_ feed: RelayFeed) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
-                Image("RelayLogo").resizable().frame(width: 20, height: 20).clipShape(RoundedRectangle(cornerRadius: 5))
-                Text("Relay").font(.system(size: 14, weight: .semibold))
+                Image("RelayLogo").resizable().frame(width: 20, height: 20)
+                Text("Cerebro").font(.system(size: 14, weight: .semibold))
             }
             ForEach(feed.connections) { c in
                 HStack(spacing: 7) {
@@ -107,13 +107,13 @@ struct RelayWidgetView: View {
             Divider()
             waitingBlock(feed, limit: 2)
             Divider()
-            Text("Latest saved").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
+            Text("Intelligence Feed").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
             ForEach(feed.recent.prefix(3)) { item in
                 HStack(spacing: 6) {
                     Circle().fill(item.who == "chatgpt" ? Color.jarvis : item.who == "claude" ? Color.cody : Color(red: 0.37, green: 0.82, blue: 0.9)).frame(width: 7, height: 7)
                     Text(item.title).font(.system(size: 11)).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text("\(item.who == "chatgpt" ? "ChatGPT" : item.who == "claude" ? "Claude" : "You"), \(relayAgo(item.at))").font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+                    Text("\(item.who == "chatgpt" ? "GPT" : item.who == "claude" ? "Claude" : "You"), \(relayAgo(item.at))").font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -132,7 +132,7 @@ struct RelayWidgetView: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Color.relayWarn)
                 ForEach(feed.waiting.prefix(limit)) { w in
-                    Text("\(w.from == "Jarvis" ? "ChatGPT" : w.from == "Cody" ? "Claude" : w.from) → \(w.to == "Jarvis" ? "ChatGPT" : w.to == "Cody" ? "Claude" : w.to): \(w.title)").font(.system(size: 10)).lineLimit(2)
+                    Text("\(mindName(w.from)) → \(mindName(w.to)): \(w.title)").font(.system(size: 10)).lineLimit(2)
                 }
             }
         }
@@ -141,10 +141,19 @@ struct RelayWidgetView: View {
     private var offline: some View {
         VStack(spacing: 6) {
             Image("RelayLogo").resizable().frame(width: 30, height: 30).opacity(0.6)
-            Label("Can't reach Relay", systemImage: "wifi.exclamationmark")
+            Label("Can't reach Cerebro", systemImage: "wifi.exclamationmark")
                 .font(.system(size: 12, weight: .bold)).foregroundStyle(Color.relayBad)
             Text("Checking again soon").font(.system(size: 10)).foregroundStyle(.secondary)
         }
+    }
+}
+
+/// Old feeds say Jarvis and Cody; newer ones say GPT and Claude. Show the new names either way.
+private func mindName(_ n: String) -> String {
+    switch n {
+    case "Jarvis", "ChatGPT", "GPT": return "GPT"
+    case "Cody", "Claude": return "Claude"
+    default: return n
     }
 }
 
@@ -154,8 +163,8 @@ struct RelayWidget: Widget {
         StaticConfiguration(kind: "RelayWidget", provider: RelayProvider()) { entry in
             RelayWidgetView(entry: entry)
         }
-        .configurationDisplayName("Relay")
-        .description("See if ChatGPT and Claude are connected, and what's waiting.")
+        .configurationDisplayName("Cerebro")
+        .description("See if GPT and Claude are connected, and what's waiting.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
