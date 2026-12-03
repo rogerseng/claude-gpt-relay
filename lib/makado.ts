@@ -143,9 +143,22 @@ export async function makadoBriefingBlock(today: string): Promise<string | null>
   if (env("MAKADO_IN_BRIEFING") !== "1" || !makadoConnected()) return null;
   try {
     const text = await makadoLookup("upcoming", { days: 7, today }, 3000);
-    const lines = text.split("\n").filter((l) => l.trim());
-    const shown = lines.slice(0, 12);
-    return shown.join("\n") + (lines.length > shown.length ? "\n…more with makado_upcoming." : "");
+    type Item = { date?: string; what?: string; project?: string };
+    let data: { late?: Item[]; coming?: Item[] };
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return text.split("\n").slice(0, 12).join("\n");
+    }
+    const day = (d?: string) =>
+      d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
+    const line = (i: Item, late: boolean) => `- ${day(i.date)} · ${i.what ?? ""} · ${i.project ?? ""}${late ? " (late)" : ""}`;
+    const late = (data.late ?? []).map((i) => line(i, true));
+    const coming = (data.coming ?? []).map((i) => line(i, false));
+    const all = [...late, ...coming];
+    if (!all.length) return "Nothing due in the next 7 days.";
+    const shown = all.slice(0, 12);
+    return shown.join("\n") + (all.length > shown.length ? `\n- …${all.length - shown.length} more with makado_upcoming.` : "");
   } catch (err) {
     return `Couldn't reach Makado just now (${err instanceof Error ? err.message : "no answer"}). Use makado_upcoming.`;
   }
