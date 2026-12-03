@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Actor } from "./auth";
+import { timezone } from "./env";
 import { buildBriefing, renderBriefingText } from "./briefing";
 import {
   ASSIGNEES,
@@ -17,6 +18,7 @@ import {
 } from "./entries";
 import { RelayError } from "./errors";
 import { formatWhen, readerName } from "./briefing";
+import { MAKADO_RULE, MakadoError, makadoLookup, type MakadoLookup } from "./makado";
 
 const SIDES = {
   claude: {
@@ -51,7 +53,9 @@ export function mcpInstructions(actor: Pick<Actor, "assistant">): string {
 
 4. If you save something wrong, archive it with relay_archive. When a fact or preference changes, save the new one with supersedes set to the old ID.
 
-Never save passwords, API keys, tokens, or card, bank or government ID numbers. If Roger says "save that to Cerebro" (or Relay), save it right away.`;
+Never save passwords, API keys, tokens, or card, bank or government ID numbers. If Roger says "save that to Cerebro" (or Relay), save it right away.
+
+5. ${MAKADO_RULE}`;
 }
 
 export const MCP_INSTRUCTIONS = mcpInstructions({ assistant: "claude" });
@@ -215,6 +219,69 @@ export function buildMcpServer(actor: Actor): McpServer {
         const r = await archiveEntry(actor, id, reason);
         return text(r.alreadyArchived ? `[${shortId(r.entry.id)}] was already archived.` : `Archived [${shortId(r.entry.id)}] ${r.entry.title}`);
       }),
+  );
+
+  // Live, read-only lookups in Roger's own Makado account. Nothing here is saved to Cerebro.
+  const makado = (lookup: MakadoLookup, args: Record<string, unknown>) =>
+    guarded(async () => {
+      try {
+        return text(await makadoLookup(lookup, args));
+      } catch (err) {
+        if (err instanceof MakadoError) return fail(err.message);
+        throw err;
+      }
+    });
+  const RO = { readOnlyHint: true, openWorldHint: true } as const;
+
+  server.registerTool(
+    "makado_upcoming",
+    {
+      title: "Makado: coming up",
+      description: "Live from Roger's Makado: working dates, drafts due and publish dates in the next days, plus anything late. Use it at the start of video or production work.",
+      inputSchema: { days: z.number().int().min(1).max(90).optional().describe("How many days ahead. Default 14.") },
+      annotations: RO,
+    },
+    async ({ days }) => makado("upcoming", { ...(days ? { days } : {}), today: new Intl.DateTimeFormat("en-CA", { timeZone: timezone() }).format(new Date()) }),
+  );
+
+  server.registerTool(
+    "makado_projects",
+    {
+      title: "Makado: list projects",
+      description: "Live from Roger's Makado: his video projects by priority, with stage and dates. Published ones are left out unless include_published is true. Returns ids for makado_project.",
+      inputSchema: {
+        status: z.string().max(40).optional().describe("Only this stage, like to-do, filming, editing, in-review, scheduled, waiting-payment or published"),
+        brand: z.string().max(80).optional().describe("Only projects for a brand whose name contains this"),
+        include_published: z.boolean().optional(),
+        limit: z.number().int().min(1).max(200).optional(),
+      },
+      annotations: RO,
+    },
+    async (args) => makado("projects", args),
+  );
+
+  server.registerTool(
+    "makado_search",
+    {
+      title: "Makado: search",
+      description: "Live from Roger's Makado: find projects and brands by words in their title or brand name (for example a product name). Returns ids for makado_project.",
+      inputSchema: { query: z.string().min(1).max(200).describe("Words to look for") },
+      annotations: RO,
+    },
+    async ({ query }) => makado("search", { query }),
+  );
+
+  server.registerTool(
+    "makado_project",
+    {
+      title: "Makado: open a project",
+      description:
+        "Live from Roger's Makado: everything about one project, including every note (Ready to Film, Teleprompter Copy, briefs), dates, stage, brand and products. " +
+        'Pass an id from makado_search or makado_projects, like "project:<id>" or "brand:<id>". Read this before answering about a video\'s plan.',
+      inputSchema: { id: z.string().min(3).max(120) },
+      annotations: RO,
+    },
+    async ({ id }) => makado("project", { id }),
   );
 
   return server;

@@ -1,6 +1,7 @@
 import type { Actor } from "./auth";
 import { db, inOrder } from "./db";
 import { timezone } from "./env";
+import { MAKADO_RULE, makadoBriefingBlock } from "./makado";
 import { ENTRY_COLUMNS as COLUMNS, type EntryRow, listAreas, savedBy, serializeEntry, shortId } from "./entries";
 
 const LIMITS = { handoffs: 30, changes: 50, preferences: 40, statuses: 40, waiting: 20, areas: 40, body: 700 };
@@ -25,6 +26,9 @@ export interface Briefing {
   waiting_on_others: Array<ReturnType<typeof brief>>;
   known_areas: Array<{ area: string; entries: number; last_activity: string }>;
   reminder: string;
+  /** Live "coming up" from Makado when MAKADO_IN_BRIEFING=1, else null. Never stored. */
+  makado_upcoming: string | null;
+  makado_rule: string;
 }
 
 function clip(s: string, n = LIMITS.body): { text: string; truncated: boolean } {
@@ -142,6 +146,8 @@ export async function buildBriefing(actor: Actor, opts: { peek?: boolean } = {})
     waiting_on_others: waiting.map(brief),
     known_areas: areas.map((a) => ({ area: a.area, entries: a.entries, last_activity: new Date(a.last_activity).toISOString() })),
     reminder: SAVE_REMINDER,
+    makado_upcoming: await makadoBriefingBlock(new Intl.DateTimeFormat("en-CA", { timeZone: timezone() }).format(now)),
+    makado_rule: MAKADO_RULE,
   };
 }
 
@@ -229,17 +235,19 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
     for (const w of b.waiting_on_others) lines.push(item(w, `for ${ASSISTANT_NAME[w.assignee ?? ""] ?? w.assignee} · `));
   }
 
+  if (b.makado_upcoming) lines.push("", "## Makado: coming up (live)", b.makado_upcoming);
+
   lines.push("", "## Known areas (reuse these names)");
   lines.push(b.known_areas.length ? b.known_areas.map((a) => `${a.area} (${a.entries})`).join(", ") : "None yet.");
 
-  lines.push("", "---");
+  lines.push("", "---", b.makado_rule);
   if (opts.toolHint === "rest") {
     lines.push(
       b.reminder,
-      "Claude: use the Cerebro MCP tools (relay_save, relay_complete_handoff, relay_search, relay_get). IDs can be shortened to 8 characters.",
+      "Claude: use the Cerebro MCP tools (relay_save, relay_complete_handoff, relay_search, relay_get, and makado_search, makado_project, makado_upcoming for Makado). IDs can be shortened to 8 characters.",
     );
   } else {
-    lines.push(b.reminder, "Tools: relay_save, relay_complete_handoff, relay_search, relay_get, relay_archive. IDs can be shortened to 8 characters.");
+    lines.push(b.reminder, "Tools: relay_save, relay_complete_handoff, relay_search, relay_get, relay_archive; Makado (read only): makado_search, makado_project, makado_projects, makado_upcoming. IDs can be shortened to 8 characters.");
   }
   return lines.join("\n");
 }
