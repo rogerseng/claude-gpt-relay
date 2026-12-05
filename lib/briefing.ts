@@ -36,6 +36,11 @@ function clip(s: string, n = LIMITS.body): { text: string; truncated: boolean } 
   return { text: s.slice(0, n).replace(/\s+\S*$/, "") + " …", truncated: true };
 }
 
+/** A handoff is urgent when it carries the tag "urgent" or its title starts with URGENT. */
+export function isUrgent(e: { kind: string; title: string; tags: string[] }): boolean {
+  return e.kind === "handoff" && (e.tags.includes("urgent") || /^\s*urgent\b/i.test(e.title));
+}
+
 function brief(e: EntryRow) {
   const full = serializeEntry(e);
   const { text, truncated } = clip(e.body);
@@ -54,6 +59,7 @@ function brief(e: EntryRow) {
     completed_by: full.completed_by,
     completion_note: full.completion_note,
     stale_since: full.stale_since,
+    urgent: isUrgent(e),
   };
 }
 
@@ -196,9 +202,23 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
     return parts.join("\n");
   };
 
+  const urgent = b.handoffs_for_you.filter((h) => h.urgent);
+  if (urgent.length) {
+    lines.push(
+      "",
+      `## URGENT: do these first (${urgent.length})`,
+      "Handle these before any other work in this session, including the task you were opened for. If one asks to stop, cancel or hold a post, check what is already scheduled on every platform now. Tell Roger in your first reply what you did.",
+    );
+    for (const h of urgent) lines.push(item(h, `${h.new_since_last_check ? "NEW " : ""}`));
+  }
+
   lines.push("", `## Handoffs for you (${b.handoffs_for_you.length})`);
   if (!b.handoffs_for_you.length) lines.push("None open.");
   for (const h of b.handoffs_for_you) {
+    if (h.urgent) {
+      lines.push(`- [${h.id}] URGENT, see above · ${h.area} · ${h.title}`);
+      continue;
+    }
     lines.push(item(h, `${h.new_since_last_check ? "NEW " : ""}${h.assignee === "any" ? "for anyone · " : ""}`));
   }
 

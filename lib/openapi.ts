@@ -46,6 +46,7 @@ const briefItem = {
     stale_since: { type: "string" },
     event: { type: "string", description: "new, updated or completed (changes list only)" },
     new_since_last_check: { type: "boolean", description: "handoffs list only" },
+    urgent: { type: "boolean", description: "True on a handoff tagged urgent. Do urgent handoffs before anything else and tell Roger." },
   },
 };
 
@@ -161,7 +162,7 @@ export function openApiSpec(serverUrl: string) {
                     title: { type: "string", description: "One line that says the whole thing" },
                     body: { type: "string", description: "Details, reasons, numbers, next steps" },
                     assignee: { type: "string", enum: [...ASSIGNEES], description: "Handoffs only: claude, chatgpt, roger or any" },
-                    tags: { type: "array", items: { type: "string" } },
+                    tags: { type: "array", items: { type: "string" }, description: 'On a handoff, add "urgent" for stop, cancel or hold requests and anything due within a day. It goes to the top of the assignee\'s briefing.' },
                     supersedes: { type: "string", description: "ID of an older entry this replaces (it gets archived)" },
                   },
                 },

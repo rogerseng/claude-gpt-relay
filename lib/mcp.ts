@@ -47,15 +47,18 @@ export function mcpInstructions(actor: Pick<Actor, "assistant">): string {
    - you learn a durable fact: a date, a contact's role, a price, a constraint (kind "fact")
    - Roger states how he likes things done (kind "preference")
    - there is work for ${other.name} or Roger to pick up (kind "handoff" with assignee "${other.key}", "roger" or "any")
+   A handoff that cannot wait (stop, cancel or hold something already scheduled, or anything with a deadline within a day) gets the tag "urgent" and a title that starts with the deadline, e.g. "Before Dec 4 5:00 PM MT: cancel the Instagram recap". The briefing puts urgent handoffs at the very top.
    Write each entry so it makes sense on its own months from now. One idea per entry. Reuse the area names the briefing lists.
 
-3. Close the loop. When you finish a handoff, call relay_complete_handoff with a short note on what you did.
+3. Urgent first. If the briefing has an "URGENT: do these first" section, handle those handoffs before any other work, including the task this conversation was opened for, and tell Roger what you did.
 
-4. If you save something wrong, archive it with relay_archive. When a fact or preference changes, save the new one with supersedes set to the old ID.
+4. Close the loop. When you finish a handoff, call relay_complete_handoff with a short note on what you did.
+
+5. If you save something wrong, archive it with relay_archive. When a fact or preference changes, save the new one with supersedes set to the old ID.
 
 Never save passwords, API keys, tokens, or card, bank or government ID numbers. If Roger says "save that to Cerebro" (or Relay), save it right away.
 
-5. ${MAKADO_RULE}`;
+6. ${MAKADO_RULE}`;
 }
 
 export const MCP_INSTRUCTIONS = mcpInstructions({ assistant: "claude" });
@@ -131,7 +134,7 @@ export function buildMcpServer(actor: Actor): McpServer {
         title: z.string().min(1).max(200).describe("One line that says the whole thing, e.g. 'Makado beta moved to January'"),
         body: z.string().max(20000).optional().describe("Details, reasons, numbers, links, next steps"),
         assignee: z.enum(ASSIGNEES).optional().describe("Handoffs only: who should do it (chatgpt, claude, roger or any)"),
-        tags: z.array(z.string().max(40)).max(12).optional(),
+        tags: z.array(z.string().max(40)).max(12).optional().describe('Optional labels. On a handoff, the tag "urgent" puts it at the very top of the assignee\'s next briefing: use it for stop, cancel or hold requests and anything due within a day.'),
         supersedes: z.string().max(36).optional().describe("ID of an older entry this replaces. The old one gets archived."),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },

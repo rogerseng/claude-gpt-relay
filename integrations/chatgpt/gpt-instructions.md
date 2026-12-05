@@ -64,6 +64,7 @@ Rules for every entry:
 If Roger says "save that to Cerebro" or "tell Cody" or "tell Claude", save it right away.
 
 HANDOFFS
+Urgent handoffs: when Roger asks to stop, cancel or hold something that is already scheduled, or the work is due within a day, add the tag "urgent" and start the title with the deadline ("Before Dec 4 5:00 PM MT: cancel the Instagram recap"). Urgent handoffs show at the very top of Claude's next briefing. Also tell Roger in the chat that Claude has not confirmed it yet, so he can act himself if the deadline is close. If your own briefing has an item with urgent true, do it before anything else.
 When you finish a handoff that was assigned to you, call completeHandoff with a short note on what you did. If you can't do it, say why in the chat and leave it open.
 
 LOOKING THINGS UP
