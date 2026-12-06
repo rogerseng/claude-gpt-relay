@@ -76,8 +76,9 @@ function brief(e: EntryRow, mode: "body" | "line" = "body") {
 }
 
 export const COMPACT_NOTE =
-  "Compact briefing. Shown in full: Roger's preferences, urgent handoffs, handoffs that are new to you, and everything saved since your last check. " +
-  "Shown as a title line only: older open handoffs, project status and items waiting on others. Nothing has been removed from Cerebro. " +
+  "Compact briefing. Shown in full: Roger's general preferences, urgent handoffs, handoffs that are new to you, and everything saved since your last check. " +
+  "Shown as a title line only: preferences for one area, older open handoffs, project status and items waiting on others. Nothing has been removed from Cerebro. " +
+  "Every preference title is a rule you must follow. Before you do any work in an area, read that area's preferences in full: search kind \"preference\" with the area. " +
   "Before you work on a project or act on a handoff, read it first: get the entry by its ID, or search its area. " +
   "For every body at once, ask for the briefing with full set to true.";
 
@@ -172,7 +173,8 @@ export async function buildBriefing(actor: Actor, opts: { peek?: boolean; full?:
     }),
     changes_since_last_check: changes.map((e) => ({ ...brief(e), event: event(e) })),
     project_status: statuses.map((e) => brief(e, settled)),
-    preferences: prefs.map((e) => brief(e)),
+    // General rules apply to every task, so they keep their body. A rule for one area is a title line.
+    preferences: prefs.map((e) => brief(e, e.area === "general" ? "body" : settled)),
     waiting_on_others: waiting.map((e) => brief(e, settled)),
     known_areas: areas.map((a) => ({ area: a.area, entries: a.entries, last_activity: new Date(a.last_activity).toISOString() })),
     reminder: SAVE_REMINDER,
@@ -224,7 +226,9 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
   const item = (e: ReturnType<typeof brief>, prefix = "", noByline = false) => {
     const stale = e.stale_since ? ". STALE: no activity in 2+ weeks" : "";
     // Title line only: the body is still in Cerebro, one lookup away.
-    if (!e.body && e.body_truncated) return `- [${e.id}] ${prefix}${e.area} · ${e.title} (${e.saved_by}, ${when(e.created_at)}${stale})`;
+    if (!e.body && e.body_truncated) {
+      return `- [${e.id}] ${prefix}${e.area} · ${e.title}` + (noByline ? "" : ` (${e.saved_by}, ${when(e.created_at)}${stale})`);
+    }
     const parts = [`- [${e.id}] ${prefix}${e.area} · ${e.title}`];
     if (!noByline) parts.push(`  Saved by ${e.saved_by}, ${when(e.created_at)}${stale}`);
     if (e.body) parts.push("  " + e.body.replace(/\n+/g, "\n  ") + (e.body_truncated ? ` [more: relay_get ${e.id}]` : ""));

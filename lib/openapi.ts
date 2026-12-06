@@ -97,7 +97,7 @@ export function openApiSpec(serverUrl: string) {
           summary: "Check in: handoffs for you, what's new since your last check, project status, preferences",
           description:
             "Call before your first reply in every conversation. Shows handoffs assigned to you, everything Claude or Roger saved since your last check, the latest status of each project, Roger's preferences and known area names. " +
-            "Compact by default: preferences, urgent handoffs and anything new have their body; older handoffs, project status and waiting items have an empty body with body_truncated true. Call getEntry or searchEntries before acting on one of those.",
+            "Compact by default: general preferences, urgent handoffs and anything new have their body; preferences for one area, older handoffs, project status and waiting items have an empty body with body_truncated true. Call getEntry or searchEntries before acting on one of those, and search kind preference with the area before working in that area.",
           parameters: [
             { name: "peek", in: "query", required: false, description: "true to look without marking items as seen", schema: { type: "boolean" } },
             { name: "full", in: "query", required: false, description: "true to get every item's body at once. Much longer; use only when Roger asks for the full briefing.", schema: { type: "boolean" } },

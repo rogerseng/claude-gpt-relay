@@ -112,8 +112,8 @@ export function buildMcpServer(actor: Actor): McpServer {
       description:
         "Check in with Cerebro. Call this at the start of every work conversation, before your first substantive reply. " +
         `Returns handoffs assigned to you, everything ${otherName} or Roger saved since your last check, project status, and Roger's standing preferences. ` +
-        "It is compact by default: preferences, urgent items and anything new come in full, older handoffs and project status as a title line. " +
-        "Read an item with relay_get or relay_search before you act on it.",
+        "It is compact by default: general preferences, urgent items and anything new come in full; preferences for one area, older handoffs and project status come as a title line. " +
+        "Read an item with relay_get or relay_search before you act on it, and read an area's preferences in full (relay_search kind preference, with the area) before working in that area.",
       inputSchema: {
         peek: z.boolean().optional().describe("true to look without marking items as seen. Normally leave this off."),
         full: z.boolean().optional().describe("true to get every item's body at once. Much longer; use only when Roger asks for the full briefing."),
