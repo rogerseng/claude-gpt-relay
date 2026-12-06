@@ -96,9 +96,11 @@ export function openApiSpec(serverUrl: string) {
           operationId: "getBriefing",
           summary: "Check in: handoffs for you, what's new since your last check, project status, preferences",
           description:
-            "Call before your first reply in every conversation. Shows handoffs assigned to you, everything Claude or Roger saved since your last check, the latest status of each project, Roger's preferences and known area names.",
+            "Call before your first reply in every conversation. Shows handoffs assigned to you, everything Claude or Roger saved since your last check, the latest status of each project, Roger's preferences and known area names. " +
+            "Compact by default: preferences, urgent handoffs and anything new have their body; older handoffs, project status and waiting items have an empty body with body_truncated true. Call getEntry or searchEntries before acting on one of those.",
           parameters: [
             { name: "peek", in: "query", required: false, description: "true to look without marking items as seen", schema: { type: "boolean" } },
+            { name: "full", in: "query", required: false, description: "true to get every item's body at once. Much longer; use only when Roger asks for the full briefing.", schema: { type: "boolean" } },
           ],
           responses: {
             "200": {
@@ -112,12 +114,16 @@ export function openApiSpec(serverUrl: string) {
                       generated_at: { type: "string" },
                       last_check_at: { type: "string" },
                       first_check: { type: "boolean" },
+                      detail: { type: "string", description: "compact or full" },
+                      note: { type: "string", description: "How to read a compact briefing" },
                       counts: {
                         type: "object",
                         properties: {
                           handoffs_for_you: { type: "integer" },
                           changes_since_last_check: { type: "integer" },
                           changes_not_shown: { type: "integer" },
+                          preferences: { type: "integer" },
+                          preferences_not_shown: { type: "integer" },
                         },
                       },
                       handoffs_for_you: { type: "array", items: briefItem },

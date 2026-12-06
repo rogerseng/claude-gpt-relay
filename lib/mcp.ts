@@ -111,13 +111,16 @@ export function buildMcpServer(actor: Actor): McpServer {
       title: "Cerebro intelligence briefing",
       description:
         "Check in with Cerebro. Call this at the start of every work conversation, before your first substantive reply. " +
-        `Returns handoffs assigned to you, everything ${otherName} or Roger saved since your last check, project status, and Roger's standing preferences.`,
+        `Returns handoffs assigned to you, everything ${otherName} or Roger saved since your last check, project status, and Roger's standing preferences. ` +
+        "It is compact by default: preferences, urgent items and anything new come in full, older handoffs and project status as a title line. " +
+        "Read an item with relay_get or relay_search before you act on it.",
       inputSchema: {
         peek: z.boolean().optional().describe("true to look without marking items as seen. Normally leave this off."),
+        full: z.boolean().optional().describe("true to get every item's body at once. Much longer; use only when Roger asks for the full briefing."),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ peek }) => guarded(async () => text(renderBriefingText(await buildBriefing(actor, { peek }), { toolHint: "mcp" }))),
+    async ({ peek, full }) => guarded(async () => text(renderBriefingText(await buildBriefing(actor, { peek, full }), { toolHint: "mcp" }))),
   );
 
   server.registerTool(

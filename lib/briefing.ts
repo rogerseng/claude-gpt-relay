@@ -4,7 +4,8 @@ import { timezone } from "./env";
 import { MAKADO_RULE, makadoBriefingBlock } from "./makado";
 import { ENTRY_COLUMNS as COLUMNS, type EntryRow, listAreas, savedBy, serializeEntry, shortId } from "./entries";
 
-const LIMITS = { handoffs: 30, changes: 50, preferences: 40, statuses: 40, waiting: 20, areas: 40, body: 700 };
+// Preferences are Roger's rules: the cap is high on purpose so none is silently left out.
+const LIMITS = { handoffs: 30, changes: 50, preferences: 200, statuses: 40, waiting: 20, areas: 40, body: 700 };
 const FIRST_CHECK_DAYS = 14;
 
 export type ChangeEvent = "new" | "updated" | "completed";
@@ -17,8 +18,18 @@ export interface Briefing {
   last_check_at: string | null;
   first_check: boolean;
   peek: boolean;
+  /** "compact" (default) shows settled items as a title line; "full" shows every body. */
+  detail: "compact" | "full";
+  /** How to read a compact briefing. Empty for a full one. */
+  note: string;
   timezone: string;
-  counts: { handoffs_for_you: number; changes_since_last_check: number; changes_not_shown: number };
+  counts: {
+    handoffs_for_you: number;
+    changes_since_last_check: number;
+    changes_not_shown: number;
+    preferences: number;
+    preferences_not_shown: number;
+  };
   handoffs_for_you: Array<ReturnType<typeof brief> & { new_since_last_check: boolean }>;
   changes_since_last_check: Array<ReturnType<typeof brief> & { event: ChangeEvent }>;
   project_status: Array<ReturnType<typeof brief>>;
@@ -41,9 +52,10 @@ export function isUrgent(e: { kind: string; title: string; tags: string[] }): bo
   return e.kind === "handoff" && (e.tags.includes("urgent") || /^\s*urgent\b/i.test(e.title));
 }
 
-function brief(e: EntryRow) {
+/** line = title only: the body stays in Cerebro and body_truncated says there is one to fetch. */
+function brief(e: EntryRow, mode: "body" | "line" = "body") {
   const full = serializeEntry(e);
-  const { text, truncated } = clip(e.body);
+  const { text, truncated } = mode === "line" ? { text: "", truncated: e.body.trim().length > 0 } : clip(e.body);
   return {
     id: full.short_id,
     kind: full.kind,
@@ -63,11 +75,17 @@ function brief(e: EntryRow) {
   };
 }
 
+export const COMPACT_NOTE =
+  "Compact briefing. Shown in full: Roger's preferences, urgent handoffs, handoffs that are new to you, and everything saved since your last check. " +
+  "Shown as a title line only: older open handoffs, project status and items waiting on others. Nothing has been removed from Cerebro. " +
+  "Before you work on a project or act on a handoff, read it first: get the entry by its ID, or search its area. " +
+  "For every body at once, ask for the briefing with full set to true.";
+
 export const SAVE_REMINDER =
   "Save as you go without being asked: decisions, status changes, durable facts, Roger's preferences, and handoffs " +
   "for the other assistant or Roger. Mark handoffs done when you finish them. Never save passwords, keys, or card, bank or ID numbers.";
 
-export async function buildBriefing(actor: Actor, opts: { peek?: boolean } = {}): Promise<Briefing> {
+export async function buildBriefing(actor: Actor, opts: { peek?: boolean; full?: boolean } = {}): Promise<Briefing> {
   const sql = db();
   const [{ now }] = await sql<Array<{ now: Date }>>`select now() as now`;
   const [receipt] = await sql<Array<{ last_checked_at: Date }>>`
@@ -75,6 +93,7 @@ export async function buildBriefing(actor: Actor, opts: { peek?: boolean } = {})
   const firstCheck = !receipt;
   const since = receipt?.last_checked_at ?? new Date(now.getTime() - FIRST_CHECK_DAYS * 86400_000);
   const me = actor.assistant;
+  const settled: "body" | "line" = opts.full ? "body" : "line";
 
   const [handoffs, changes, statuses, prefs, waiting, areas] = await inOrder([
     sql.unsafe<EntryRow[]>(
@@ -97,7 +116,7 @@ export async function buildBriefing(actor: Actor, opts: { peek?: boolean } = {})
        ) s order by created_at desc limit ${LIMITS.statuses}`,
     ),
     sql.unsafe<EntryRow[]>(
-      `select ${COLUMNS} from relay.entries where kind = 'preference' and archived_at is null
+      `select ${COLUMNS}, count(*) over () as total from relay.entries where kind = 'preference' and archived_at is null
         order by area = 'general' desc, area, created_at desc limit ${LIMITS.preferences}`,
     ),
     sql.unsafe<EntryRow[]>(
@@ -111,6 +130,7 @@ export async function buildBriefing(actor: Actor, opts: { peek?: boolean } = {})
   ]);
 
   const total = Number((changes[0] as unknown as { total?: string | number })?.total ?? 0);
+  const prefTotal = Number((prefs[0] as unknown as { total?: string | number })?.total ?? 0);
 
   if (!opts.peek) {
     await sql`
@@ -136,20 +156,24 @@ export async function buildBriefing(actor: Actor, opts: { peek?: boolean } = {})
     last_check_at: receipt ? receipt.last_checked_at.toISOString() : null,
     first_check: firstCheck,
     peek: !!opts.peek,
+    detail: opts.full ? "full" : "compact",
+    note: opts.full ? "" : COMPACT_NOTE,
     timezone: timezone(),
     counts: {
       handoffs_for_you: Math.min(handoffs.length, LIMITS.handoffs),
       changes_since_last_check: total,
       changes_not_shown: Math.max(0, total - changes.length),
+      preferences: prefTotal,
+      preferences_not_shown: Math.max(0, prefTotal - prefs.length),
     },
-    handoffs_for_you: handoffs.slice(0, LIMITS.handoffs).map((e) => ({
-      ...brief(e),
-      new_since_last_check: e.created_at > since && e.last_actor !== actor.reader,
-    })),
+    handoffs_for_you: handoffs.slice(0, LIMITS.handoffs).map((e) => {
+      const isNew = e.created_at > since && e.last_actor !== actor.reader;
+      return { ...brief(e, isNew || isUrgent(e) ? "body" : settled), new_since_last_check: isNew };
+    }),
     changes_since_last_check: changes.map((e) => ({ ...brief(e), event: event(e) })),
-    project_status: statuses.map(brief),
-    preferences: prefs.map(brief),
-    waiting_on_others: waiting.map(brief),
+    project_status: statuses.map((e) => brief(e, settled)),
+    preferences: prefs.map((e) => brief(e)),
+    waiting_on_others: waiting.map((e) => brief(e, settled)),
     known_areas: areas.map((a) => ({ area: a.area, entries: a.entries, last_activity: new Date(a.last_activity).toISOString() })),
     reminder: SAVE_REMINDER,
     makado_upcoming: await makadoBriefingBlock(new Intl.DateTimeFormat("en-CA", { timeZone: timezone() }).format(now)),
@@ -195,9 +219,14 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
       : `Last check ${when(b.last_check_at)}. Generated ${when(b.generated_at)}.${peekNote}`,
   );
 
-  const item = (e: ReturnType<typeof brief>, prefix = "") => {
+  if (b.note) lines.push("", b.note);
+
+  const item = (e: ReturnType<typeof brief>, prefix = "", noByline = false) => {
+    const stale = e.stale_since ? ". STALE: no activity in 2+ weeks" : "";
+    // Title line only: the body is still in Cerebro, one lookup away.
+    if (!e.body && e.body_truncated) return `- [${e.id}] ${prefix}${e.area} · ${e.title} (${e.saved_by}, ${when(e.created_at)}${stale})`;
     const parts = [`- [${e.id}] ${prefix}${e.area} · ${e.title}`];
-    parts.push(`  Saved by ${e.saved_by}, ${when(e.created_at)}${e.stale_since ? ". STALE: no activity in 2+ weeks" : ""}`);
+    if (!noByline) parts.push(`  Saved by ${e.saved_by}, ${when(e.created_at)}${stale}`);
     if (e.body) parts.push("  " + e.body.replace(/\n+/g, "\n  ") + (e.body_truncated ? ` [more: relay_get ${e.id}]` : ""));
     return parts.join("\n");
   };
@@ -246,9 +275,13 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
   if (!b.project_status.length) lines.push("No status saved yet.");
   for (const s of b.project_status) lines.push(item(s));
 
-  lines.push("", "## Roger's standing preferences");
+  lines.push("", `## Roger's standing preferences (${b.counts.preferences})`);
   if (!b.preferences.length) lines.push("None saved yet.");
-  for (const p of b.preferences) lines.push(item(p));
+  // A rule needs no byline: leaving it off saves a line per preference in the compact briefing.
+  for (const p of b.preferences) lines.push(item(p, "", b.detail === "compact"));
+  if (b.counts.preferences_not_shown > 0) {
+    lines.push(`…and ${b.counts.preferences_not_shown} more preferences not shown. Search kind "preference" to read them before you rely on this list.`);
+  }
 
   if (b.waiting_on_others.length) {
     lines.push("", "## Waiting on others");
