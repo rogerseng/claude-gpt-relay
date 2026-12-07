@@ -3,7 +3,7 @@ import { env } from "./env";
 
 /**
  * A live, read-only window into Roger's own Makado account, through Makado's MCP server and a read-only Makado key.
- * Nothing Makado returns is saved: not in the database, not in the logs. Only the four Makado tools below can ever be
+ * Nothing Makado returns is saved: not in the database, not in the logs. Only the five Makado tools below can ever be
  * called, so even a key that could write would only be used to read.
  */
 const MAKADO_READ_TOOLS = {
@@ -11,6 +11,7 @@ const MAKADO_READ_TOOLS = {
   projects: "list_projects",
   search: "search",
   project: "fetch",
+  note: "get_note",
 } as const;
 
 export type MakadoLookup = keyof typeof MAKADO_READ_TOOLS;
@@ -85,6 +86,11 @@ function withoutHidden(lookup: MakadoLookup, data: unknown, h: Hidden): unknown 
     if (hidden.has(o.id ?? "") || isHiddenWorkspace(o.workspace)) return true;
     return (o.id ?? "").startsWith("brand:") && typeof o.title === "string" && h.brands.has(o.title);
   };
+  if (lookup === "note" && data && typeof data === "object") {
+    const d = data as { project?: { id?: string } | null };
+    if (hidden.has(d.project?.id ?? "")) return { note: "That's in Roger's Demo workspace, which Cerebro leaves out. It isn't a real plan." };
+    return data;
+  }
   if (lookup === "project" && data && typeof data === "object") {
     const d = data as { id?: string; metadata?: { workspace?: unknown; projects?: unknown[] } };
     const meta = d.metadata;

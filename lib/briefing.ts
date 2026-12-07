@@ -304,7 +304,7 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
       "Claude: use the Cerebro MCP tools (relay_save, relay_complete_handoff, relay_search, relay_get, and makado_search, makado_project, makado_upcoming for Makado). IDs can be shortened to 8 characters.",
     );
   } else {
-    lines.push(b.reminder, "Tools: relay_save, relay_complete_handoff, relay_search, relay_get, relay_archive; Makado (read only): makado_search, makado_project, makado_projects, makado_upcoming. IDs can be shortened to 8 characters.");
+    lines.push(b.reminder, "Tools: relay_save, relay_complete_handoff, relay_search, relay_get, relay_archive; Makado (read only): makado_search, makado_project, makado_note, makado_projects, makado_upcoming. IDs can be shortened to 8 characters.");
   }
   return lines.join("\n");
 }

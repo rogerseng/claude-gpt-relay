@@ -270,7 +270,7 @@ export function buildMcpServer(actor: Actor): McpServer {
     "makado_search",
     {
       title: "Makado: search",
-      description: "Live from Roger's Makado: find projects and brands by words in their title or brand name (for example a product name). Returns ids for makado_project.",
+      description: "Live from Roger's Makado: find projects, brands, products and project notes by words in their title or name. Returns ids for makado_project and makado_note.",
       inputSchema: { query: z.string().min(1).max(200).describe("Words to look for") },
       annotations: RO,
     },
@@ -282,12 +282,25 @@ export function buildMcpServer(actor: Actor): McpServer {
     {
       title: "Makado: open a project",
       description:
-        "Live from Roger's Makado: everything about one project, including every note (Ready to Film, Teleprompter Copy, briefs), dates, stage, brand and products. " +
+        "Live from Roger's Makado: one project with its dates, stage, brand, products and notes (Ready to Film, Teleprompter Copy, briefs). " +
+        "A project with many notes returns the newest whole notes that fit and lists the rest by title and id: read those with makado_note. " +
+        'Pass notes "titles" to get only the list of notes, which is the cheap way to find the one you need. ' +
         'Pass an id from makado_search or makado_projects, like "project:<id>" or "brand:<id>". Read this before answering about a video\'s plan.',
+      inputSchema: { id: z.string().min(3).max(120), notes: z.enum(["full", "titles"]).optional().describe("titles lists the notes without their text") },
+      annotations: RO,
+    },
+    async ({ id, notes }) => makado("project", notes ? { id, notes } : { id }),
+  );
+
+  server.registerTool(
+    "makado_note",
+    {
+      title: "Makado: open one project note",
+      description: 'Live from Roger\'s Makado: the full text of one note on a project, such as a script or a Ready to Film note. Pass the note id from makado_project or makado_search, like "note:<id>".',
       inputSchema: { id: z.string().min(3).max(120) },
       annotations: RO,
     },
-    async ({ id }) => makado("project", { id }),
+    async ({ id }) => makado("note", { id }),
   );
 
   return server;
