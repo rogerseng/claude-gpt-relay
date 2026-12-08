@@ -212,7 +212,7 @@ export function buildMcpServer(actor: Actor): McpServer {
         if (r.alreadyDone) {
           const by = r.entry.completed_by ? ` by ${readerName(r.entry.completed_by)}` : "";
           const at = r.entry.completed_at ? ` on ${formatWhen(r.entry.completed_at)}` : "";
-          const said = r.entry.completion_note ? `: ${r.entry.completion_note}` : "";
+          const said = r.entry.completion_note ? `: ${r.entry.completion_note.replace(/[.!?\s]+$/, "")}` : "";
           return text(`[${shortId(r.entry.id)}] was already done${by}${at}${said}. Nothing changed; your note wasn't saved.`);
         }
         return text(`Marked [${shortId(r.entry.id)}] done: ${r.entry.title}`);
