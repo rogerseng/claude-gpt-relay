@@ -108,3 +108,23 @@ export function isWidgetRequest(req: Request): boolean {
   const expected = widgetToken();
   return !!m && !!expected && safeEqual(m[1].trim(), expected);
 }
+
+/* ---------- Backups (read only, everything) ---------- */
+
+/**
+ * The token the nightly backup uses to download everything. Set RELAY_BACKUP_TOKEN to choose one; otherwise it is
+ * derived from the dashboard password (like the widget token), so no extra setting is needed.
+ */
+export function backupToken(): string | null {
+  const own = env("RELAY_BACKUP_TOKEN");
+  if (own) return own;
+  const pw = env("RELAY_DASHBOARD_PASSWORD");
+  if (!pw) return null;
+  return "relay_backup_" + createHmac("sha256", pw).update("relay-backup-v1").digest("base64url").slice(0, 40);
+}
+
+export function isBackupRequest(req: Request): boolean {
+  const m = (req.headers.get("authorization") ?? "").match(/^Bearer\s+(.+)$/i);
+  const expected = backupToken();
+  return !!m && !!expected && safeEqual(m[1].trim(), expected);
+}
