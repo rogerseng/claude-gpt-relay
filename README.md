@@ -68,7 +68,7 @@ Prefer to do it by hand? `npm run secrets` just prints four new secrets.
 3. Under **Environment Variables**, paste the block from section 1 of `relay-connect.md` into the first Key box. Vercel splits it into separate variables (`DATABASE_URL`, the four secrets, `RELAY_TIMEZONE=America/Denver` and `RELAY_PUBLIC_URL`).
 4. Deploy.
 5. Add your domain: **Settings > Domains > Add** and enter `relay.sengbot.com`. Vercel shows a DNS record (usually a CNAME named `relay`). Add exactly that where sengbot.com's DNS is managed. It usually goes live within minutes, and Vercel sets up HTTPS on its own.
-6. Open `https://relay.sengbot.com/api/health`. It should say `"ok": true`.
+6. Run `supabase/migrations/0002_limits.sql` the same way, then open `https://relay.sengbot.com/api/health`. It should say `"status": "ok"`.
 7. Open `https://relay.sengbot.com` and sign in with your dashboard password.
 
 Until the domain is live you can use the `*.vercel.app` address Vercel gives you; just come back and use `relay.sengbot.com` when connecting the assistants, so you don't have to reconnect them later.
@@ -134,6 +134,19 @@ Use the Jarvis project for your business, planning and script chats. The REST ac
 1. In Jarvis: "We're moving the Makado beta to January. Have Claude update the launch checklist."
 2. In Claude Code: start a session. The briefing shows the decision and the handoff.
 3. Finish the work, and Claude marks the handoff done. Jarvis sees that in its next briefing.
+
+## Rate limits and monitoring
+
+**Limits** (kept in Postgres, `supabase/migrations/0002_limits.sql`, so they hold across serverless instances; every check fails open, so a limiter problem never takes Cerebro down):
+
+- Dashboard password: 10 tries per address per 15 minutes, and 60 an hour overall (only tries the per-address limit let through count). Past that the login page says to wait.
+- Wrong tokens (MCP, REST, widget, export): 30 per address per 10 minutes, then `429`. A valid token is never blocked, so GPT keeps working even though ChatGPT shares addresses with other users.
+- Writes (save, complete, archive, reopen, restore): 400 an hour for each assistant, to stop a runaway loop. The busiest real hour so far had 52. Roger and upkeep are never limited.
+- Addresses are stored hashed, never raw.
+
+**Health.** `GET /api/health` (no token) returns `status`: `ok`, `degraded` (works, with plain `warnings`) or `down` (HTTP 503). It warns when nightly upkeep hasn't run in 30 hours, the backup hasn't run in 36 hours, or a rate limit was reached in the last 24 hours. It shows no secrets or raw database errors; those go to the Vercel log. The same warnings appear at the top of every briefing under "Cerebro health: tell Roger", so Claude and GPT bring them up.
+
+**Uptime.** `.github/workflows/uptime.yml` checks health every 30 minutes from GitHub, free because the repo is public. A failed run makes GitHub email Roger: every run while Cerebro is down, and once a day (8 AM Mountain) while it has warnings. Run it by hand from the Actions tab. GitHub pauses scheduled workflows after 60 days without a commit; re-enable it there if that happens. To clear a test lockout: `delete from relay.rate_limits where bucket like 'login:%'`.
 
 ## Backups and restore
 
