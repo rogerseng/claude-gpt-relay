@@ -224,3 +224,27 @@ RELAY_URL=http://localhost:3000 RELAY_CLAUDE_TOKEN=... RELAY_CHATGPT_TOKEN=... C
 ```
 
 Run it against an empty database. It creates test entries.
+
+## Tests and CI
+
+Every push and pull request runs `.github/workflows/ci.yml` on GitHub (free, because the repo is public). It uses no secrets and never touches the real database. It has two jobs:
+
+- **Typecheck, unit tests and build:** `npm run typecheck`, `npm test` and `npm run build`. The unit tests (`tests/unit`, using vitest) cover:
+  - Secret detection: keys, tokens, passwords, card numbers with the Luhn check, SSNs and bank numbers, plus ordinary text that must pass.
+  - The `RELAY_`/`CEREBRO_` settings fallback.
+  - Assistant tokens, the widget and backup tokens, and dashboard sessions (tampered, expired, or invalid after a password change).
+  - The database timeout and retry rules: reads retry once, writes never retry, and `inOrder` really runs one query at a time.
+  - HTTP error handling, so unexpected errors never leak details.
+  - Entry helpers.
+- **Database tests:** `npm run test:db` runs against a fresh Postgres 17 container. It applies every migration twice to prove they're safe to re-run. Then it runs the real code for:
+  - Saving, duplicate detection, supersedes, secret refusal, handoff complete and reopen, archive and restore, search, and ID prefixes.
+  - The per-assistant write limit and its health warning.
+  - Rate-limit windows and the health check.
+
+To run the database tests locally, point `TEST_DATABASE_URL` at an empty local Postgres. The tests wipe its `relay` schema, and they refuse any host other than localhost or the CI service:
+
+```bash
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm run test:db
+```
+
+`npm test` runs only the unit tests and needs nothing set up. A red CI run on the production branch doesn't stop Vercel from deploying, so check the Actions tab after pushing.
