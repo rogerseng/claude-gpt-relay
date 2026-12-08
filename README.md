@@ -135,6 +135,18 @@ Use the Jarvis project for your business, planning and script chats. The REST ac
 2. In Claude Code: start a session. The briefing shows the decision and the handoff.
 3. Finish the work, and Claude marks the handoff done. Jarvis sees that in its next briefing.
 
+## Backups and restore
+
+Cerebro backs itself up every night, off Supabase and off Vercel, so its memory never depends on one vendor.
+
+- **Export.** `GET /api/v1/export` returns everything (archived entries, read receipts and upkeep runs included) as one versioned JSON file, read in a single snapshot, with counts and a SHA-256 checksum. It needs the backup token: `RELAY_BACKUP_TOKEN` if set, otherwise one derived from the dashboard password (like the widget token). The Claude and GPT tokens can't use it, and it is not in the GPT action schema.
+- **Nightly copy.** `npm run backup:install` sets it up on the Mac: it saves the token in `~/.config/relay/env`, copies `scripts/backup.mjs` to `~/Library/Application Support/Cerebro/`, and adds a launchd job (`com.cerebro.backup`) that runs at 3:30 AM, or on wake if the Mac was asleep. Each run downloads the export, checks the checksum and counts, writes `cerebro-<time>.json.gz` to `~/Google Drive/My Drive/Cerebro Backups`, reads the saved file back, and keeps the 30 newest backups plus the newest one of each month for two years. `LATEST.txt` in that folder names the newest file. A failure shows a Mac notification; the log is `~/Library/Logs/cerebro-backup.log`. Run one now with `launchctl kickstart gui/$(id -u)/com.cerebro.backup`. The first run needs macOS permission for Node to use the Google Drive folder. Remove it with `npm run backup:install -- --remove`.
+- **Restore.** `npm run restore -- <backup.json.gz> [--schema <name>] [--dry-run] [--force] [--drop]` writes a backup into any Postgres (`DATABASE_URL`, or `.env.local`). Into a new database it creates Cerebro's tables first. It refuses to write into a schema that already has entries unless you add `--force` (then rows are matched by id and replaced; others are left alone). After writing, it reads every row back and checks it matches the backup exactly.
+- **Restore drill.** Test any backup without touching live data: `npm run restore -- <file> --schema relay_restore_drill --drop`. It restores into a throwaway schema in the same database, verifies every row, and deletes the schema. `--drop` only works on `relay_restore_*` schemas. First drill, Dec 8, 2026: 1,006 entries, 3 receipts and 9 upkeep runs restored and matched in under 2 seconds.
+- **To move Cerebro to another host:** create a Postgres database, run `npm run restore -- <latest backup>` against it, point `DATABASE_URL` at it, and redeploy.
+
+Backups hold everything in Cerebro, including the church (ward clerk) area, so keep the Drive folder private.
+
 ## Security
 
 - Each assistant has its own token, so Cerebro always knows who saved what, and you can revoke one without touching the other. To rotate one, delete it from `.env.local`, run `npm run setup` to make a new one, update the variable in Vercel, redeploy, and update the connector, the GPT, or Claude Code (`npm run connect:claude-code`).

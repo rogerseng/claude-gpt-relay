@@ -119,7 +119,8 @@ try {
   // Create the tables if the schema is new, from Cerebro's own migration, renamed to the target schema.
   if (!exists || (await sql`select to_regclass(${schema + ".entries"}) as t`)[0].t === null) {
     let ddl = readFileSync(join(ROOT, "supabase", "migrations", "0001_relay.sql"), "utf8");
-    if (schema !== "relay") ddl = ddl.replace(/\brelay\./g, `${schema}.`).replace(/\bschema relay\b/g, `schema ${schema}`);
+    if (schema !== "relay") ddl = ddl.replace(/\brelay\./g, `${schema}.`).replace(/\b(schema|exists) relay\b/g, `$1 ${schema}`);
+    if (schema !== "relay" && /\brelay\b/.test(ddl.replace(/--.*$/gm, ""))) fail("Could not rename every table to the target schema; nothing was written.");
     await sql.unsafe(ddl);
     console.log(`✓ Created Cerebro's tables in ${schema}`);
   }
@@ -135,7 +136,7 @@ try {
         const chunk = JSON.stringify(tables[t].slice(i, i + 500));
         await tx.unsafe(
           `insert into ${S}.${t} (${list})
-           select ${pick} from jsonb_populate_recordset(null::${S}.${t}, $1::jsonb)
+           select ${pick} from jsonb_populate_recordset(null::${S}.${t}, $1::text::jsonb)
            on conflict ("${KEY[t]}") do update set ${set}`,
           [chunk],
         );
@@ -145,7 +146,7 @@ try {
     if (links.length) {
       await tx.unsafe(
         `update ${S}.entries e set supersedes = l.supersedes
-           from jsonb_to_recordset($1::jsonb) as l(id uuid, supersedes uuid)
+           from jsonb_to_recordset($1::text::jsonb) as l(id uuid, supersedes uuid)
           where e.id = l.id`,
         [JSON.stringify(links)],
       );
