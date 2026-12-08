@@ -22,7 +22,10 @@
     "widget:build": "node scripts/widget-config.mjs && cd mac && xcodegen generate && xcodebuild -project Relay.xcodeproj -scheme Relay -configuration Release -derivedDataPath build -allowProvisioningUpdates build",
     "backup": "node scripts/backup.mjs",
     "backup:install": "node scripts/backup-install.mjs",
-    "restore": "node scripts/restore.mjs"
+    "restore": "node scripts/restore.mjs",
+    "test": "vitest run tests/unit",
+    "test:db": "vitest run tests/integration",
+    "test:all": "vitest run"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -37,6 +40,7 @@
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
   }
 }
