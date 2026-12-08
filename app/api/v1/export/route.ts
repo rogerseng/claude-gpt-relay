@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isBackupRequest } from "@/lib/auth";
 import { db, withTimeout } from "@/lib/db";
 import { json } from "@/lib/http";
+import { badTokenResponse, beat } from "@/lib/limits";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,7 +17,7 @@ type Row = Record<string, unknown>;
  * Read in one read-only snapshot so the three tables agree with each other. Needs the backup token.
  */
 export async function GET(req: Request) {
-  if (!isBackupRequest(req)) return json({ ok: false, error: "unauthorized" }, 401);
+  if (!isBackupRequest(req)) return badTokenResponse(req, () => json({ ok: false, error: "unauthorized" }, 401));
   const sql = db();
   try {
     const [entries, receipts, upkeep] = await withTimeout(
@@ -34,6 +35,7 @@ export async function GET(req: Request) {
       upkeep_runs: upkeep.map((r) => r.row),
     };
     const sha256 = createHash("sha256").update(JSON.stringify(tables)).digest("hex");
+    await beat("export", { entries: tables.entries.length });
     return json({
       format: "cerebro-backup",
       version: FORMAT_VERSION,

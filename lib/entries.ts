@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Actor } from "./auth";
 import { db, readQuery, writeQuery } from "./db";
 import { RelayError } from "./errors";
+import { guardWrite } from "./limits";
 import { findSecret } from "./safety";
 
 export const KINDS = ["decision", "fact", "preference", "status", "handoff", "note"] as const;
@@ -154,6 +155,7 @@ export interface SaveResult {
 }
 
 export async function saveEntry(actor: Actor, input: SaveInput, opts: { seedKey?: string } = {}): Promise<SaveResult> {
+  await guardWrite(actor);
   const area = normalizeArea(input.area);
   const title = input.title.trim();
   const body = (input.body ?? "").trim();
@@ -252,6 +254,7 @@ export async function saveEntry(actor: Actor, input: SaveInput, opts: { seedKey?
 }
 
 export async function completeHandoff(actor: Actor, id: string, note?: string): Promise<{ entry: EntryRow; alreadyDone: boolean }> {
+  await guardWrite(actor);
   const e = await resolveEntry(id);
   if (e.kind !== "handoff") throw new RelayError(400, "not_a_handoff", `${shortId(e.id)} is a ${e.kind}, not a handoff.`);
   if (e.handoff_state === "done") return { entry: e, alreadyDone: true };
@@ -274,6 +277,7 @@ export async function completeHandoff(actor: Actor, id: string, note?: string): 
 }
 
 export async function reopenHandoff(actor: Actor, id: string): Promise<EntryRow> {
+  await guardWrite(actor);
   const e = await resolveEntry(id);
   if (e.kind !== "handoff") throw new RelayError(400, "not_a_handoff", `${shortId(e.id)} is not a handoff.`);
   const rows = await writeQuery(
@@ -287,6 +291,7 @@ export async function reopenHandoff(actor: Actor, id: string): Promise<EntryRow>
 }
 
 export async function archiveEntry(actor: Actor, id: string, reason?: string): Promise<{ entry: EntryRow; alreadyArchived: boolean }> {
+  await guardWrite(actor);
   const e = await resolveEntry(id);
   if (e.archived_at) return { entry: e, alreadyArchived: true };
   const row = await archiveRow(actor, e.id, (reason ?? "").trim().slice(0, 500) || null);
@@ -312,6 +317,7 @@ function sameText(s: string): string {
 }
 
 export async function restoreEntry(actor: Actor, id: string): Promise<EntryRow> {
+  await guardWrite(actor);
   const e = await resolveEntry(id);
   const rows = await writeQuery(
     db().unsafe<EntryRow[]>(

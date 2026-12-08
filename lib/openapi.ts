@@ -144,6 +144,11 @@ export function openApiSpec(serverUrl: string) {
                         },
                       },
                       reminder: { type: "string" },
+                      health_warnings: {
+                        type: "array",
+                        items: { type: "string" },
+                        description: "Problems Cerebro found with itself, such as a missed backup. Tell Roger about each one. Empty when healthy.",
+                      },
                     },
                   },
                 },

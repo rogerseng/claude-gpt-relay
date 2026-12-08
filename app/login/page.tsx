@@ -15,7 +15,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="muted" style={{ marginTop: 0 }}>
           The shared memory that keeps GPT and Claude in sync. Sign in once and this browser stays signed in for a year.
         </p>
-        {error ? <div className="notice err" role="alert">That password didn&apos;t work.</div> : null}
+        {error === "locked" ? (
+          <div className="notice err" role="alert">Too many tries. Wait 15 minutes, then try again.</div>
+        ) : error ? (
+          <div className="notice err" role="alert">That password didn&apos;t work.</div>
+        ) : null}
         <form method="post" action="/api/auth/login">
           <div className="field">
             <label htmlFor="password">Password (in 1Password, note "Claude GPT Relay")</label>

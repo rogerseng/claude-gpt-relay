@@ -1,6 +1,7 @@
 import { isWidgetRequest } from "@/lib/auth";
 import { db, withTimeout, inOrder } from "@/lib/db";
 import { json } from "@/lib/http";
+import { badTokenResponse } from "@/lib/limits";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
@@ -15,7 +16,7 @@ const NAME: Record<string, string> = { chatgpt: "GPT", claude: "Claude", roger: 
 
 /** What the Mac widget shows: who is connected, what's waiting, and the latest few things saved. Read only. */
 export async function GET(req: Request) {
-  if (!isWidgetRequest(req)) return json({ error: "unauthorized" }, 401);
+  if (!isWidgetRequest(req)) return badTokenResponse(req, () => json({ error: "unauthorized" }, 401));
   const sql = db();
   let rows;
   try {

@@ -1,22 +1,14 @@
-import { db } from "@/lib/db";
-import { REQUIRED_ENV, env, timezone } from "@/lib/env";
+import { checkHealth } from "@/lib/health";
 import { json } from "@/lib/http";
+import { timezone } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Public health check. 200 when Cerebro works (status "ok", or "degraded" with warnings), 503 when it is down.
+ * Shows no secrets and no raw database errors; those go to the Vercel log.
+ */
 export async function GET() {
-  const missing = REQUIRED_ENV.filter((k) => !env(k));
-  let database = "not checked";
-  let schema = false;
-  if (env("DATABASE_URL")) {
-    try {
-      const [row] = await db()`select to_regclass('relay.entries') is not null as ok`;
-      schema = !!row?.ok;
-      database = schema ? "connected" : "connected, but the relay schema is missing (run supabase/migrations/0001_relay.sql)";
-    } catch (err) {
-      database = `cannot connect: ${(err as Error).message}`;
-    }
-  }
-  const ok = missing.length === 0 && schema;
-  return json({ ok, database, missing_env: missing, timezone: timezone() }, ok ? 200 : 503);
+  const h = await checkHealth();
+  return json({ ok: h.status !== "down", ...h, timezone: timezone() }, h.status === "down" ? 503 : 200);
 }

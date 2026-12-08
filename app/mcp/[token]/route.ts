@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { assistantForToken, makeActor } from "@/lib/auth";
 import { json } from "@/lib/http";
+import { badTokenResponse } from "@/lib/limits";
 import { buildMcpServer } from "@/lib/mcp";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,9 @@ export async function POST(req: Request, { params }: Ctx) {
     `mcp POST ${assistant ? `ok ${assistant}` : `BAD TOKEN (len ${token.length})`} method=${methods} surface=${new URL(req.url).searchParams.get("surface") ?? "-"} auth=${req.headers.get("authorization") ? "yes" : "no"} accept=${req.headers.get("accept") ?? "-"} ua=${(req.headers.get("user-agent") ?? "-").slice(0, 60)}`,
   );
   if (!assistant) {
-    return json({ jsonrpc: "2.0", error: { code: -32001, message: "Invalid Cerebro token in the connector URL." }, id: null }, 401);
+    return badTokenResponse(req, () =>
+      json({ jsonrpc: "2.0", error: { code: -32001, message: "Invalid Cerebro token in the connector URL." }, id: null }, 401),
+    );
   }
   const actor = makeActor(assistant, new URL(req.url).searchParams.get("surface"));
   const server = buildMcpServer(actor);

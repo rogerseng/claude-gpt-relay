@@ -12,7 +12,7 @@
 //
 // After writing, it reads the rows back and checks they match the backup exactly.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import postgres from "postgres";
@@ -118,7 +118,8 @@ try {
 
   // Create the tables if the schema is new, from Cerebro's own migration, renamed to the target schema.
   if (!exists || (await sql`select to_regclass(${schema + ".entries"}) as t`)[0].t === null) {
-    let ddl = readFileSync(join(ROOT, "supabase", "migrations", "0001_relay.sql"), "utf8");
+    const dir = join(ROOT, "supabase", "migrations");
+    let ddl = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
     if (schema !== "relay") ddl = ddl.replace(/\brelay\./g, `${schema}.`).replace(/\b(schema|exists) relay\b/g, `$1 ${schema}`);
     if (schema !== "relay" && /\brelay\b/.test(ddl.replace(/--.*$/gm, ""))) fail("Could not rename every table to the target schema; nothing was written.");
     await sql.unsafe(ddl);

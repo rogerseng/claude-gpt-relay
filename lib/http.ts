@@ -2,6 +2,7 @@ import { ZodError } from "zod";
 import { actorFromRequest, type Actor } from "./auth";
 import { env } from "./env";
 import { RelayError, errorPayload } from "./errors";
+import { badTokenResponse } from "./limits";
 
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -23,8 +24,14 @@ export function handleError(err: unknown): Response {
 /** Wrap a REST handler that needs an assistant token. */
 export function withActor<C>(fn: (req: Request, actor: Actor, ctx: C) => Promise<Response>) {
   return async (req: Request, ctx: C): Promise<Response> => {
+    let actor: Actor;
     try {
-      return await fn(req, actorFromRequest(req), ctx);
+      actor = actorFromRequest(req);
+    } catch (err) {
+      return badTokenResponse(req, () => handleError(err));
+    }
+    try {
+      return await fn(req, actor, ctx);
     } catch (err) {
       return handleError(err);
     }

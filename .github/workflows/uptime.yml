@@ -1,0 +1,38 @@
+# Checks Cerebro every 30 minutes. A failed run means Cerebro is down or needs attention, and GitHub emails Roger.
+# Free: the repo is public. Logs are public too, so this only reads /api/health, which shows no secrets.
+# Note: GitHub pauses scheduled workflows after 60 days without commits; re-enable it on the Actions tab if so.
+name: Cerebro uptime
+on:
+  schedule:
+    - cron: "7,37 * * * *"   # down checks
+    - cron: "3 15 * * *"     # daily, 8 AM Mountain: also report warnings
+  workflow_dispatch:
+permissions: {}
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check /api/health
+        env:
+          URL: https://claude-gpt-relay.vercel.app/api/health
+          DAILY: ${{ github.event.schedule == '3 15 * * *' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o health.json -w '%{http_code}' --max-time 20 "$URL") || true
+            status=$(jq -r '.status // "unknown"' health.json 2>/dev/null || echo unknown)
+            echo "attempt $attempt: HTTP $code, status $status"
+            [ "$code" = 200 ] && [ "$status" = ok ] && exit 0
+            [ "$code" = 200 ] && [ "$status" = degraded ] && break
+            sleep 30
+          done
+          cat health.json 2>/dev/null || true
+          if [ "$code" = 200 ] && [ "$status" = degraded ]; then
+            echo "::warning::Cerebro is up but needs attention:"
+            jq -r '.warnings[] | "::warning::" + .' health.json
+            # Warnings fail only the daily run, so they email once a day, not every 30 minutes.
+            [ "$DAILY" = true ] || exit 0
+          else
+            echo "::error::Cerebro is down (HTTP $code)."
+          fi
+          exit 1

@@ -1,6 +1,7 @@
 import type { Actor } from "./auth";
 import { db, inOrder, withTimeout } from "./db";
 import { timezone } from "./env";
+import { checkHealth } from "./health";
 import { MAKADO_RULE, makadoBriefingBlock } from "./makado";
 import { ENTRY_COLUMNS as COLUMNS, type EntryRow, listAreas, savedBy, serializeEntry, shortId } from "./entries";
 
@@ -48,6 +49,8 @@ export interface Briefing {
   /** Live "coming up" from Makado when MAKADO_IN_BRIEFING=1, else null. Never stored. */
   makado_upcoming: string | null;
   makado_rule: string;
+  /** Problems Cerebro found with itself (missed backups, rate limits reached). Empty when healthy. */
+  health_warnings: string[];
 }
 
 function clip(s: string, n = LIMITS.body): { text: string; truncated: boolean } {
@@ -155,6 +158,8 @@ export async function buildBriefing(
     listAreas(LIMITS.areas),
   ]);
 
+  // After the briefing's own queries, never alongside them: parallel queries can stall on the transaction pooler.
+  const healthWarnings = await checkHealth().then((h) => h.warnings, () => [] as string[]);
   const total = Number((changes[0] as unknown as { total?: string | number })?.total ?? 0);
   const prefTotal = Number((prefs[0] as unknown as { total?: string | number })?.total ?? 0);
   const makadoUpcoming = await makadoPromise;
@@ -213,6 +218,7 @@ export async function buildBriefing(
     reminder: SAVE_REMINDER,
     makado_upcoming: makadoUpcoming,
     makado_rule: MAKADO_RULE,
+    health_warnings: healthWarnings,
   };
 }
 
@@ -255,6 +261,11 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
   );
 
   if (b.note) lines.push("", b.note);
+
+  if (b.health_warnings?.length) {
+    lines.push("", "## Cerebro health: tell Roger");
+    for (const w of b.health_warnings) lines.push(`- ${w}`);
+  }
 
   const item = (e: ReturnType<typeof brief>, prefix = "", noByline = false) => {
     const stale = e.stale_since ? ". STALE: no activity in 2+ weeks" : "";
