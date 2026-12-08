@@ -168,6 +168,21 @@ Also: `GET /api/health` (no token), `GET /api/v1/openapi.json` (no token), and `
 
 **Optional environment variables:** `RELAY_UPKEEP_HOUR` (local hour for upkeep, default 2; change the `vercel.json` schedules to match) and `RELAY_PUBLIC_URL` (Cerebro's public address, `https://relay.sengbot.com`; used in the OpenAPI schema and by the setup scripts).
 
+**Makado (read only, optional):**
+
+| Variable | What it does |
+|---|---|
+| `MAKADO_TOKEN` | A read-only key from Makado, Settings, Connections. Without it the `makado_*` lookups say Makado isn't connected. |
+| `MAKADO_MCP_URL` | Makado's MCP endpoint. Default `https://makado.app/api/mcp`. |
+| `MAKADO_HIDE_WORKSPACES` | Workspaces to leave out, matched by words in the name, comma-separated. Default `demo`; `none` shows them all. |
+| `MAKADO_IN_BRIEFING` | `1` adds a live "Makado: coming up" list for the next 7 days to every briefing. It gives up after 3 seconds and says so. |
+
+Makado lookups are retried once after a dropped request or a Makado server error, when time allows. Nothing Makado returns is stored.
+
+**When the database is slow:** every read has a 10 second limit and is retried once after a dropped connection; every write has a 12 second limit and is never retried, because a retry could save twice. A write that times out says it may or may not have gone through, so search before saving again.
+
+**Briefings and read receipts:** a briefing marks things as seen last. With request cancellation on for the briefing route (`supportsCancellation` in `vercel.json`), a briefing the caller gave up on (the Claude Code hook stops after 8 seconds) is stopped before it marks anything seen. If the receipt can't be written, the briefing is still returned and the items show again next time. Because the receipt is per surface, not per session, a briefing also lists, as title lines, what others saved in the 12 hours before the last check, under "Earlier, possibly already seen".
+
 ## Local development
 
 ```bash

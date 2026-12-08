@@ -128,6 +128,11 @@ export function openApiSpec(serverUrl: string) {
                       },
                       handoffs_for_you: { type: "array", items: briefItem },
                       changes_since_last_check: { type: "array", items: briefItem },
+                      recent_possibly_seen: {
+                        type: "array",
+                        items: briefItem,
+                        description: "Saved by others in the 12 hours before your last check. Another session may have seen them; open any that matter.",
+                      },
                       project_status: { type: "array", items: briefItem },
                       preferences: { type: "array", items: briefItem },
                       waiting_on_others: { type: "array", items: briefItem },

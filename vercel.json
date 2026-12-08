@@ -1,5 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/v1/briefing/route.ts": { "supportsCancellation": true }
+  },
   "crons": [
     { "path": "/api/cron/upkeep?slot=mdt", "schedule": "0 8 * * *" },
     { "path": "/api/cron/upkeep?slot=mst", "schedule": "0 9 * * *" }

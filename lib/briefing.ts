@@ -1,12 +1,18 @@
 import type { Actor } from "./auth";
-import { db, inOrder } from "./db";
+import { db, inOrder, withTimeout } from "./db";
 import { timezone } from "./env";
 import { MAKADO_RULE, makadoBriefingBlock } from "./makado";
 import { ENTRY_COLUMNS as COLUMNS, type EntryRow, listAreas, savedBy, serializeEntry, shortId } from "./entries";
 
 // Preferences are Roger's rules: the cap is high on purpose so none is silently left out.
-const LIMITS = { handoffs: 30, changes: 50, preferences: 200, statuses: 40, waiting: 20, areas: 40, body: 700 };
+const LIMITS = { handoffs: 30, changes: 50, preferences: 200, statuses: 40, waiting: 20, areas: 40, body: 700, recent: 15 };
 const FIRST_CHECK_DAYS = 14;
+/**
+ * The read receipt is per surface, not per session: when several Claude Code sessions run at once, the first one to
+ * check in marks everything seen for the others. So the briefing also lists, as title lines, what others saved in the
+ * hours just before the last check, labelled as possibly seen already.
+ */
+const RECENT_WINDOW_HOURS = 12;
 
 export type ChangeEvent = "new" | "updated" | "completed";
 
@@ -32,6 +38,8 @@ export interface Briefing {
   };
   handoffs_for_you: Array<ReturnType<typeof brief> & { new_since_last_check: boolean }>;
   changes_since_last_check: Array<ReturnType<typeof brief> & { event: ChangeEvent }>;
+  /** Saved by others in the hours before the last check: another session on this surface may have seen them, this one may not have. Title lines. */
+  recent_possibly_seen: Array<ReturnType<typeof brief>>;
   project_status: Array<ReturnType<typeof brief>>;
   preferences: Array<ReturnType<typeof brief>>;
   waiting_on_others: Array<ReturnType<typeof brief>>;
@@ -86,17 +94,25 @@ export const SAVE_REMINDER =
   "Save as you go without being asked: decisions, status changes, durable facts, Roger's preferences, and handoffs " +
   "for the other assistant or Roger. Mark handoffs done when you finish them. Never save passwords, keys, or card, bank or ID numbers.";
 
-export async function buildBriefing(actor: Actor, opts: { peek?: boolean; full?: boolean } = {}): Promise<Briefing> {
+export async function buildBriefing(
+  actor: Actor,
+  opts: { peek?: boolean; full?: boolean; signal?: AbortSignal } = {},
+): Promise<Briefing> {
   const sql = db();
-  const [{ now }] = await sql<Array<{ now: Date }>>`select now() as now`;
-  const [receipt] = await sql<Array<{ last_checked_at: Date }>>`
-    select last_checked_at from relay.receipts where reader = ${actor.reader}`;
+  const [[{ now }], [receipt]] = await inOrder([
+    sql<Array<{ now: Date }>>`select now() as now`,
+    sql<Array<{ last_checked_at: Date }>>`select last_checked_at from relay.receipts where reader = ${actor.reader}`,
+  ]);
   const firstCheck = !receipt;
   const since = receipt?.last_checked_at ?? new Date(now.getTime() - FIRST_CHECK_DAYS * 86400_000);
+  const recentFrom = new Date(since.getTime() - RECENT_WINDOW_HOURS * 3600_000);
   const me = actor.assistant;
   const settled: "body" | "line" = opts.full ? "body" : "line";
 
-  const [handoffs, changes, statuses, prefs, waiting, areas] = await inOrder([
+  // Makado is a network call with its own short limit: start it now so it runs while the database queries do.
+  const makadoPromise = makadoBriefingBlock(new Intl.DateTimeFormat("en-CA", { timeZone: timezone() }).format(now)).catch(() => null);
+
+  const [handoffs, changes, recent, statuses, prefs, waiting, areas] = await inOrder([
     sql.unsafe<EntryRow[]>(
       `select ${COLUMNS} from relay.entries
         where kind = 'handoff' and handoff_state = 'open' and archived_at is null and assignee in ($1, 'any')
@@ -110,6 +126,15 @@ export async function buildBriefing(actor: Actor, opts: { peek?: boolean; full?:
         order by updated_at desc limit ${LIMITS.changes}`,
       [since, actor.reader, me],
     ),
+    firstCheck
+      ? Promise.resolve([] as EntryRow[])
+      : sql.unsafe<EntryRow[]>(
+          `select ${COLUMNS} from relay.entries
+            where archived_at is null and updated_at > $1 and updated_at <= $2 and last_actor <> $3
+              and not (kind = 'handoff' and handoff_state = 'open' and assignee in ($4, 'any'))
+            order by updated_at desc limit ${LIMITS.recent}`,
+          [recentFrom, since, actor.reader, me],
+        ),
     sql.unsafe<EntryRow[]>(
       `select * from (
          select distinct on (area) ${COLUMNS} from relay.entries
@@ -132,15 +157,22 @@ export async function buildBriefing(actor: Actor, opts: { peek?: boolean; full?:
 
   const total = Number((changes[0] as unknown as { total?: string | number })?.total ?? 0);
   const prefTotal = Number((prefs[0] as unknown as { total?: string | number })?.total ?? 0);
+  const makadoUpcoming = await makadoPromise;
 
-  if (!opts.peek) {
-    await sql`
+  // Mark things seen last, and only if the caller is still waiting: a briefing nobody received shouldn't hide news.
+  // greatest() keeps a slower, older briefing from moving the receipt backwards past a newer one.
+  if (!opts.peek && !opts.signal?.aborted) {
+    // If the receipt can't be written, still return the briefing: the worst case is seeing these items again next time.
+    await withTimeout(
+      sql`
       insert into relay.receipts (reader, assistant, surface, last_checked_at)
       values (${actor.reader}, ${actor.assistant}, ${actor.surface}, ${now})
       on conflict (reader) do update set
         previous_checked_at = relay.receipts.last_checked_at,
-        last_checked_at = excluded.last_checked_at,
-        check_count = relay.receipts.check_count + 1`;
+        last_checked_at = greatest(relay.receipts.last_checked_at, excluded.last_checked_at),
+        check_count = relay.receipts.check_count + 1`,
+      10000,
+    ).catch((err) => console.error("Cerebro: briefing receipt not saved", err));
   }
 
   const event = (e: EntryRow): ChangeEvent => {
@@ -172,13 +204,14 @@ export async function buildBriefing(actor: Actor, opts: { peek?: boolean; full?:
       return { ...brief(e, isNew || isUrgent(e) ? "body" : settled), new_since_last_check: isNew };
     }),
     changes_since_last_check: changes.map((e) => ({ ...brief(e), event: event(e) })),
+    recent_possibly_seen: recent.map((e) => brief(e, settled)),
     project_status: statuses.map((e) => brief(e, settled)),
     // General rules apply to every task, so they keep their body. A rule for one area is a title line.
     preferences: prefs.map((e) => brief(e, e.area === "general" ? "body" : settled)),
     waiting_on_others: waiting.map((e) => brief(e, settled)),
     known_areas: areas.map((a) => ({ area: a.area, entries: a.entries, last_activity: new Date(a.last_activity).toISOString() })),
     reminder: SAVE_REMINDER,
-    makado_upcoming: await makadoBriefingBlock(new Intl.DateTimeFormat("en-CA", { timeZone: timezone() }).format(now)),
+    makado_upcoming: makadoUpcoming,
     makado_rule: MAKADO_RULE,
   };
 }
@@ -273,6 +306,18 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
   }
   if (b.counts.changes_not_shown > 0) {
     lines.push(`…and ${b.counts.changes_not_shown} more. Use relay_search to look through them.`);
+  }
+
+  if (b.recent_possibly_seen.length) {
+    lines.push(
+      "",
+      `## Earlier, possibly already seen (${b.recent_possibly_seen.length})`,
+      `Saved by others in the ${RECENT_WINDOW_HOURS} hours before your last check. Another session may have seen these, this one may not have. Open any that matter with relay_get.`,
+    );
+    for (const r of b.recent_possibly_seen) {
+      const prefix = r.kind === "handoff" && r.handoff_state === "done" ? "HANDOFF DONE · " : r.kind.toUpperCase() + " · ";
+      lines.push(item(r, prefix));
+    }
   }
 
   lines.push("", "## Project status");

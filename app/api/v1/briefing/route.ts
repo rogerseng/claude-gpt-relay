@@ -8,6 +8,8 @@ export const GET = withActor(async (req, actor) => {
   const b = await buildBriefing(actor, {
     peek: boolParam(url.searchParams.get("peek")),
     full: boolParam(url.searchParams.get("full")),
+    // If the caller gave up (the Claude Code hook stops waiting after 8 s), don't mark anything as seen.
+    signal: req.signal,
   });
   if (url.searchParams.get("format") === "text") {
     return new Response(renderBriefingText(b, { toolHint: actor.assistant === "claude" ? "rest" : undefined }), {

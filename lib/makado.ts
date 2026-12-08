@@ -63,9 +63,30 @@ type Hidden = { ids: Set<string>; titles: string[]; brands: Set<string> };
 /** What's in hidden workspaces (project ids and titles, Demo-only brands). Kept in memory only, for a few minutes. */
 let hiddenCache: { at: number; hidden: Hidden } | null = null;
 async function hiddenProjectIds(timeoutMs: number): Promise<Hidden> {
+  // Only a complete list (published projects included) is cached. A partial one is used once, never kept.
   if (hiddenCache && Date.now() - hiddenCache.at < 5 * 60_000) return hiddenCache.hidden;
-  const text = await callMakado("list_projects", { include_published: true, limit: 200 }, timeoutMs);
-  const list = (JSON.parse(text) as { projects?: Array<{ id?: string; title?: string; workspace?: string; brand?: string }> }).projects ?? [];
+  // Makado returns at most 200 projects a call. Ask for active projects too, so a long published history can't push
+  // an active Demo project (the kind that shows up in "coming up") past the cutoff and out of the filter.
+  type P = { id?: string; title?: string; workspace?: string; brand?: string };
+  const started = Date.now();
+  const read = async (args: Record<string, unknown>) =>
+    (JSON.parse(await callMakado("list_projects", { ...args, limit: 200 }, Math.max(1000, timeoutMs - (Date.now() - started)))) as { projects?: P[] })
+      .projects ?? [];
+  const active = await read({ include_published: false });
+  // Then everything (published too) when time allows, so a search or project lookup can filter older Demo projects.
+  let everything: P[] = [];
+  let complete = false;
+  if (Date.now() - started < timeoutMs / 2) {
+    try {
+      everything = await read({ include_published: true });
+      complete = true;
+    } catch {
+      // The active list is enough for this answer; the next lookup with more time fills the cache.
+    }
+  }
+  const byId = new Map<string, P>();
+  for (const p of [...everything, ...active]) if (p.id) byId.set(p.id, p);
+  const list = [...byId.values()];
   const off = list.filter((p) => p.id && isHiddenWorkspace(p.workspace));
   const shownBrands = new Set(list.filter((p) => !isHiddenWorkspace(p.workspace)).map((p) => p.brand));
   const hidden: Hidden = {
@@ -73,7 +94,7 @@ async function hiddenProjectIds(timeoutMs: number): Promise<Hidden> {
     titles: off.map((p) => p.title ?? "").filter((t) => t.length > 3),
     brands: new Set(off.map((p) => p.brand ?? "").filter((b) => b && !shownBrands.has(b))),
   };
-  hiddenCache = { at: Date.now(), hidden };
+  if (complete) hiddenCache = { at: Date.now(), hidden };
   return hidden;
 }
 
@@ -120,18 +141,32 @@ async function callMakado(tool: string, args: Record<string, unknown>, timeoutMs
   const token = env("MAKADO_TOKEN");
   if (!token) throw new MakadoError(MAKADO_NOT_CONNECTED);
   const url = env("MAKADO_MCP_URL") ?? "https://makado.app/api/mcp";
-  let res: Response;
-  try {
-    res = await fetch(url, {
+  const started = Date.now();
+  const attempt = (ms: number) =>
+    fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: args } }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(ms),
       cache: "no-store",
     });
+  let res: Response | null = null;
+  try {
+    res = await attempt(timeoutMs);
   } catch {
-    throw new MakadoError("Makado didn't answer in time. Try again in a moment.");
+    res = null;
   }
+  // These are reads, so one more try is safe: after a dropped request or a Makado server error, if time allows.
+  const left = timeoutMs - (Date.now() - started);
+  if ((!res || res.status >= 500) && left >= 2500) {
+    await res?.body?.cancel().catch(() => {});
+    try {
+      res = await attempt(left);
+    } catch {
+      res = null;
+    }
+  }
+  if (!res) throw new MakadoError("Makado didn't answer in time. Try again in a moment.");
   if (res.status === 401) throw new MakadoError("Makado didn't accept Cerebro's key. Roger may need to make a new read-only key in Makado, Settings, Connections.");
   if (!res.ok) throw new MakadoError(`Makado answered with an error (${res.status}). Try again in a moment.`);
   const body = (await res.json().catch(() => null)) as {

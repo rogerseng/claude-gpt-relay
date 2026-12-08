@@ -145,7 +145,11 @@ export function buildMcpServer(actor: Actor): McpServer {
     async (args) =>
       guarded(async () => {
         const r = await saveEntry(actor, args);
-        if (r.duplicate) return text(`Already in Cerebro as [${shortId(r.entry.id)}]. Nothing new saved.`);
+        if (r.duplicate) {
+          let dup = `Already in Cerebro as [${shortId(r.entry.id)}]. Nothing new saved.`;
+          if (r.superseded) dup += `\nArchived the entry it replaces: [${shortId(r.superseded.id)}] ${r.superseded.title}`;
+          return text(dup);
+        }
         let msg = `Saved [${shortId(r.entry.id)}] ${r.entry.kind} · ${r.entry.area} · ${r.entry.title}`;
         if (r.entry.kind === "handoff") msg += `\nAssigned to ${r.entry.assignee}. It will show up in their next briefing.`;
         if (r.superseded) msg += `\nArchived the entry it replaces: [${shortId(r.superseded.id)}] ${r.superseded.title}`;
@@ -205,7 +209,13 @@ export function buildMcpServer(actor: Actor): McpServer {
     async ({ id, note }) =>
       guarded(async () => {
         const r = await completeHandoff(actor, id, note);
-        return text(r.alreadyDone ? `[${shortId(r.entry.id)}] was already done.` : `Marked [${shortId(r.entry.id)}] done: ${r.entry.title}`);
+        if (r.alreadyDone) {
+          const by = r.entry.completed_by ? ` by ${readerName(r.entry.completed_by)}` : "";
+          const at = r.entry.completed_at ? ` on ${formatWhen(r.entry.completed_at)}` : "";
+          const said = r.entry.completion_note ? `: ${r.entry.completion_note}` : "";
+          return text(`[${shortId(r.entry.id)}] was already done${by}${at}${said}. Nothing changed; your note wasn't saved.`);
+        }
+        return text(`Marked [${shortId(r.entry.id)}] done: ${r.entry.title}`);
       }),
   );
 
