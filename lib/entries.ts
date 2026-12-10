@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Actor } from "./auth";
 import { db, readQuery, writeQuery } from "./db";
+import { env } from "./env";
 import { RelayError } from "./errors";
 import { guardWrite } from "./limits";
 import { findSecret } from "./safety";
@@ -92,6 +93,29 @@ export function normalizeArea(raw: string | null | undefined): string {
     .slice(0, 48)
     .replace(/-+$/g, "");
   return s || "general";
+}
+
+/**
+ * Private areas (Roger's church work by default) stay out of briefings, the Mac widget and default search. They are
+ * still stored, exported and backed up, and anyone can read them by naming the area in a search or getting an entry
+ * by ID. Set RELAY_PRIVATE_AREAS (or CEREBRO_PRIVATE_AREAS) to a comma-separated list to change it, or "none".
+ */
+export const DEFAULT_PRIVATE_AREAS = ["ward-clerk"];
+
+export function privateAreas(raw: string | undefined = env("RELAY_PRIVATE_AREAS")): string[] {
+  if (raw === undefined) return [...DEFAULT_PRIVATE_AREAS];
+  if (/^\s*none\s*$/i.test(raw)) return [];
+  const out = new Set<string>();
+  for (const part of raw.split(",")) {
+    if (!part.trim()) continue;
+    const a = normalizeArea(part);
+    if (a !== "general") out.add(a); // "general" holds Roger's main rules and can never be private
+  }
+  return [...out];
+}
+
+export function isPrivateArea(area: string | null | undefined, list = privateAreas()): boolean {
+  return !!area && list.includes(normalizeArea(area));
 }
 
 function normalizeTags(tags: string[] | undefined): string[] {
@@ -342,6 +366,9 @@ export async function searchEntries(input: SearchInput): Promise<EntryRow[]> {
   if (!input.include_archived) where.push("archived_at is null");
   if (input.kind) where.push(`kind = ${p(input.kind)}`);
   if (input.area) where.push(`area = ${p(normalizeArea(input.area))}`);
+  // Private areas only show up when the search names one of them.
+  const hidden = input.area ? [] : privateAreas();
+  if (hidden.length) where.push(`area <> all(${p(hidden)}::text[])`);
   if (input.author) where.push(`author = ${p(input.author)}`);
   if (input.assignee) where.push(`assignee = ${p(input.assignee)}`);
   if (input.open_handoffs_only) where.push(`kind = 'handoff' and handoff_state = 'open'`);
@@ -369,12 +396,13 @@ export interface AreaSummary {
   last_activity: Date;
 }
 
-export async function listAreas(limit = 60): Promise<AreaSummary[]> {
+export async function listAreas(limit = 60, exclude: string[] = []): Promise<AreaSummary[]> {
   const rows = await readQuery(() =>
     db().unsafe<Array<{ area: string; entries: number; last_activity: Date }>>(
       `select area, count(*)::int as entries, max(updated_at) as last_activity
-         from relay.entries where archived_at is null group by area order by max(updated_at) desc limit $1`,
-      [limit],
+         from relay.entries where archived_at is null and area <> all($2::text[])
+        group by area order by max(updated_at) desc limit $1`,
+      [limit, exclude] as never[],
     ),
   );
   return rows;

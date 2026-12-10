@@ -197,7 +197,7 @@ export function openApiSpec(serverUrl: string) {
         get: {
           operationId: "searchEntries",
           summary: "Search the shared memory",
-          description: "Search by words, kind, area or author. Use before answering questions about past decisions, rates, dates or project history.",
+          description: "Search by words, kind, area or author. Use before answering questions about past decisions, rates, dates or project history. Private areas (Roger's church work, area ward-clerk) are left out unless area names one of them.",
           parameters: [
             { name: "query", in: "query", required: false, description: "Words to look for; empty lists recent entries", schema: { type: "string" } },
             { name: "kind", in: "query", required: false, schema: { type: "string", enum: [...KINDS] } },

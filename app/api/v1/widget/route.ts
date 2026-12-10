@@ -1,6 +1,7 @@
 import { isWidgetRequest } from "@/lib/auth";
 import { db, withTimeout, inOrder } from "@/lib/db";
 import { json } from "@/lib/http";
+import { privateAreas } from "@/lib/entries";
 import { badTokenResponse } from "@/lib/limits";
 
 export const dynamic = "force-dynamic";
@@ -18,16 +19,20 @@ const NAME: Record<string, string> = { chatgpt: "GPT", claude: "Claude", roger: 
 export async function GET(req: Request) {
   if (!isWidgetRequest(req)) return badTokenResponse(req, () => json({ error: "unauthorized" }, 401));
   const sql = db();
+  // Private areas (church work) never show on the Mac widget or app.
+  const hidden = privateAreas();
   let rows;
   try {
     rows = await withTimeout(inOrder([
     sql<Array<{ reader: string; last_checked_at: Date }>>`select reader, last_checked_at from relay.receipts`,
     sql<Array<{ title: string; author: string; assignee: string | null; created_at: Date }>>`
       select title, author, assignee, created_at from relay.entries
-       where kind = 'handoff' and handoff_state = 'open' and archived_at is null order by created_at asc limit 5`,
+       where kind = 'handoff' and handoff_state = 'open' and archived_at is null and area <> all(${hidden}::text[])
+       order by created_at asc limit 5`,
     sql<Array<{ title: string; author: string; kind: string; created_at: Date }>>`
-      select title, author, kind, created_at from relay.entries where archived_at is null order by created_at desc limit 5`,
-    sql<Array<{ active: number }>>`select count(*)::int as active from relay.entries where archived_at is null`,
+      select title, author, kind, created_at from relay.entries where archived_at is null and area <> all(${hidden}::text[])
+       order by created_at desc limit 5`,
+    sql<Array<{ active: number }>>`select count(*)::int as active from relay.entries where archived_at is null and area <> all(${hidden}::text[])`,
     ]));
   } catch (err) {
     console.error("widget feed failed:", err instanceof Error ? err.message : err);

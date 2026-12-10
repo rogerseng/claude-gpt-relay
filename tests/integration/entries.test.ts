@@ -19,6 +19,7 @@ describe.runIf(safe)("entries against Postgres", async () => {
   const { LIMITS, guardWrite, hit } = await import("@/lib/limits");
   const { checkHealth } = await import("@/lib/health");
   const { db } = await import("@/lib/db");
+  const { buildBriefing, renderBriefingText } = await import("@/lib/briefing");
 
   const claude = makeActor("claude", "code");
   const gpt = makeActor("chatgpt");
@@ -130,5 +131,40 @@ describe.runIf(safe)("entries against Postgres", async () => {
     expect(h.checks.database).toBe("ok");
     expect(h.status).not.toBe("down");
     expect(h.warnings.join(" ")).toMatch(/No backup has been taken/);
+  });
+  it("keeps private areas out of the briefing and default search, but finds them by area", async () => {
+    delete process.env.RELAY_PRIVATE_AREAS;
+    delete process.env.CEREBRO_PRIVATE_AREAS;
+    const church = await E.saveEntry(gpt, { kind: "note", area: "ward-clerk", title: "Bishopric agenda moved to Tuesday" });
+    const churchTodo = await E.saveEntry(gpt, { kind: "handoff", area: "ward-clerk", title: "Draft the ward email", assignee: "claude" });
+    const biz = await E.saveEntry(gpt, { kind: "note", area: "makado", title: "Makado agenda for Tuesday" });
+
+    const found = await E.searchEntries({ query: "agenda" });
+    expect(found.map((e) => e.id)).toEqual([biz.entry.id]);
+    const named = await E.searchEntries({ query: "agenda", area: "Ward Clerk" });
+    expect(named.map((e) => e.id)).toEqual([church.entry.id]);
+    expect((await E.resolveEntry(church.entry.id)).id).toBe(church.entry.id);
+
+    const b = await buildBriefing(claude, { peek: true });
+    const ids = [...b.handoffs_for_you, ...b.changes_since_last_check, ...b.recent_possibly_seen, ...b.waiting_on_others].map((e) => e.id);
+    expect(ids).toContain(E.shortId(biz.entry.id));
+    expect(ids).not.toContain(E.shortId(church.entry.id));
+    expect(ids).not.toContain(E.shortId(churchTodo.entry.id));
+    expect(b.known_areas.map((a) => a.area)).not.toContain("ward-clerk");
+    expect(b.private_areas).toEqual(["ward-clerk"]);
+    expect(b.private_open_handoffs).toBe(1);
+    const text = renderBriefingText(b);
+    expect(text).not.toMatch(/Bishopric|ward email/);
+    expect(text).toMatch(/Private, left out of this briefing.*ward-clerk\. 1 open handoff is waiting there/);
+
+    process.env.RELAY_PRIVATE_AREAS = "none";
+    try {
+      expect((await E.searchEntries({ query: "agenda" })).length).toBe(2);
+      const all = await buildBriefing(claude, { peek: true });
+      expect(all.handoffs_for_you.map((e) => e.id)).toContain(E.shortId(churchTodo.entry.id));
+      expect(renderBriefingText(all)).not.toMatch(/Private, left out/);
+    } finally {
+      delete process.env.RELAY_PRIVATE_AREAS;
+    }
   });
 });

@@ -191,7 +191,9 @@ Also: `GET /api/health` (no token), `GET /api/v1/openapi.json` (no token), and `
 
 **Surfaces** give each place an assistant runs its own read receipt. The Claude token defaults to `app`, the ChatGPT token to `jarvis`, and Claude Code uses `?surface=code`.
 
-**Optional environment variables:** `RELAY_UPKEEP_HOUR` (local hour for upkeep, default 2; change the `vercel.json` schedules to match) and `RELAY_PUBLIC_URL` (Cerebro's public address, `https://relay.sengbot.com`; used in the OpenAPI schema and by the setup scripts).
+**Private areas:** Roger's church work (area `ward-clerk`) is kept out of both assistants' briefings, the Mac widget and app, and any search that doesn't name the area. Nothing is moved or deleted: it is still in the database, the dashboard, exports and backups, `relay_get` still opens an entry by ID, and searching with `area` set to `ward-clerk` finds it. Briefings end with one line naming the private areas and how many open handoffs wait there, so church work is never silently lost. The list is the setting `RELAY_PRIVATE_AREAS` (comma-separated area names; default `ward-clerk`; `none` turns it off; `general` can't be private). Change it in Vercel and redeploy.
+
+**Optional environment variables:** `RELAY_PRIVATE_AREAS` (see above), `RELAY_UPKEEP_HOUR` (local hour for upkeep, default 2; change the `vercel.json` schedules to match) and `RELAY_PUBLIC_URL` (Cerebro's public address, `https://relay.sengbot.com`; used in the OpenAPI schema and by the setup scripts).
 
 **Makado (read only, optional):**
 

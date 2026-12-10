@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeArea, saveInput, savedBy, shortId } from "@/lib/entries";
+import { isPrivateArea, normalizeArea, privateAreas, saveInput, savedBy, shortId } from "@/lib/entries";
 
 describe("normalizeArea", () => {
   it.each([
@@ -39,5 +39,23 @@ describe("saveInput", () => {
     expect(saveInput.safeParse({ kind: "fact", title: "   " }).success).toBe(false);
     expect(saveInput.safeParse({ kind: "rumor", title: "x" }).success).toBe(false);
     expect(saveInput.safeParse({ kind: "handoff", title: "x", assignee: "someone" }).success).toBe(false);
+  });
+});
+
+describe("privateAreas", () => {
+  it("defaults to ward-clerk", () => {
+    expect(privateAreas(undefined)).toEqual(["ward-clerk"]);
+  });
+  it("reads a comma-separated list, normalized, without general", () => {
+    expect(privateAreas(" Ward Clerk, church ,, General")).toEqual(["ward-clerk", "church"]);
+  });
+  it("none turns it off", () => {
+    expect(privateAreas("none")).toEqual([]);
+    expect(privateAreas(" NONE ")).toEqual([]);
+  });
+  it("matches an area however it is written", () => {
+    expect(isPrivateArea("Ward Clerk", ["ward-clerk"])).toBe(true);
+    expect(isPrivateArea("makado", ["ward-clerk"])).toBe(false);
+    expect(isPrivateArea(undefined, ["ward-clerk"])).toBe(false);
   });
 });

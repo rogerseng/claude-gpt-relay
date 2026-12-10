@@ -55,3 +55,46 @@ jobs:
       - run: npm run test:db
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+
+  e2e:
+    name: End-to-end test (fresh Postgres, local server)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway values for this run only; the real tokens never leave Vercel.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      RELAY_CLAUDE_TOKEN: relay_claude_ci_only_not_a_secret_0000000000000000
+      RELAY_CHATGPT_TOKEN: relay_chatgpt_ci_only_not_a_secret_000000000000000
+      RELAY_DASHBOARD_PASSWORD: ci-only-dashboard-password
+      CRON_SECRET: ci-only-cron-secret
+      RELAY_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run migrate
+      - run: npm run build
+      - name: Start the server
+        run: |
+          npx next start -p 3000 > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/api/health > /dev/null && exit 0; sleep 1; done
+          cat server.log; exit 1
+      - name: Run the end-to-end test
+        run: |
+          mkdir -p ~/.config/relay
+          npm run test:e2e
+      - if: failure()
+        run: cat server.log

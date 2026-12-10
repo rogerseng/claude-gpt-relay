@@ -3,7 +3,7 @@ import { db, inOrder, withTimeout } from "./db";
 import { timezone } from "./env";
 import { checkHealth } from "./health";
 import { MAKADO_RULE, makadoBriefingBlock } from "./makado";
-import { ENTRY_COLUMNS as COLUMNS, type EntryRow, listAreas, savedBy, serializeEntry, shortId } from "./entries";
+import { ENTRY_COLUMNS as COLUMNS, type EntryRow, listAreas, privateAreas, savedBy, serializeEntry, shortId } from "./entries";
 
 // Preferences are Roger's rules: the cap is high on purpose so none is silently left out.
 const LIMITS = { handoffs: 30, changes: 50, preferences: 200, statuses: 40, waiting: 20, areas: 40, body: 700, recent: 15 };
@@ -49,6 +49,10 @@ export interface Briefing {
   /** Live "coming up" from Makado when MAKADO_IN_BRIEFING=1, else null. Never stored. */
   makado_upcoming: string | null;
   makado_rule: string;
+  /** Areas left out of this briefing (church work by default). Read them by searching with the area named. */
+  private_areas: string[];
+  /** Open handoffs for this assistant that sit in a private area, so they are never silently lost. Count only. */
+  private_open_handoffs: number;
   /** Problems Cerebro found with itself (missed backups, rate limits reached). Empty when healthy. */
   health_warnings: string[];
 }
@@ -111,23 +115,27 @@ export async function buildBriefing(
   const recentFrom = new Date(since.getTime() - RECENT_WINDOW_HOURS * 3600_000);
   const me = actor.assistant;
   const settled: "body" | "line" = opts.full ? "body" : "line";
+  // Private areas (church work) never appear here; the empty list matches everything, so the queries stay the same shape.
+  const hidden = privateAreas();
 
   // Makado is a network call with its own short limit: start it now so it runs while the database queries do.
   const makadoPromise = makadoBriefingBlock(new Intl.DateTimeFormat("en-CA", { timeZone: timezone() }).format(now)).catch(() => null);
 
-  const [handoffs, changes, recent, statuses, prefs, waiting, areas] = await inOrder([
+  const [handoffs, changes, recent, statuses, prefs, waiting, areas, [privateOpen]] = await inOrder([
     sql.unsafe<EntryRow[]>(
       `select ${COLUMNS} from relay.entries
         where kind = 'handoff' and handoff_state = 'open' and archived_at is null and assignee in ($1, 'any')
+          and area <> all($2::text[])
         order by created_at asc limit ${LIMITS.handoffs + 1}`,
-      [me],
+      [me, hidden] as never[],
     ),
     sql.unsafe<EntryRow[]>(
       `select ${COLUMNS}, count(*) over () as total from relay.entries
         where archived_at is null and updated_at > $1 and last_actor <> $2
           and not (kind = 'handoff' and handoff_state = 'open' and assignee in ($3, 'any'))
+          and area <> all($4::text[])
         order by updated_at desc limit ${LIMITS.changes}`,
-      [since, actor.reader, me],
+      [since, actor.reader, me, hidden] as never[],
     ),
     firstCheck
       ? Promise.resolve([] as EntryRow[])
@@ -135,27 +143,39 @@ export async function buildBriefing(
           `select ${COLUMNS} from relay.entries
             where archived_at is null and updated_at > $1 and updated_at <= $2 and last_actor <> $3
               and not (kind = 'handoff' and handoff_state = 'open' and assignee in ($4, 'any'))
+              and area <> all($5::text[])
             order by updated_at desc limit ${LIMITS.recent}`,
-          [recentFrom, since, actor.reader, me],
+          [recentFrom, since, actor.reader, me, hidden] as never[],
         ),
     sql.unsafe<EntryRow[]>(
       `select * from (
          select distinct on (area) ${COLUMNS} from relay.entries
-          where kind = 'status' and archived_at is null order by area, created_at desc
+          where kind = 'status' and archived_at is null and area <> all($1::text[]) order by area, created_at desc
        ) s order by created_at desc limit ${LIMITS.statuses}`,
+      [hidden] as never[],
     ),
     sql.unsafe<EntryRow[]>(
       `select ${COLUMNS}, count(*) over () as total from relay.entries where kind = 'preference' and archived_at is null
+          and area <> all($1::text[])
         order by area = 'general' desc, area, created_at desc limit ${LIMITS.preferences}`,
+      [hidden] as never[],
     ),
     sql.unsafe<EntryRow[]>(
       `select ${COLUMNS} from relay.entries
         where kind = 'handoff' and handoff_state = 'open' and archived_at is null and assignee not in ($1, 'any')
-          and (author = $1 or assignee = 'roger')
+          and (author = $1 or assignee = 'roger') and area <> all($2::text[])
         order by created_at asc limit ${LIMITS.waiting}`,
-      [me],
+      [me, hidden] as never[],
     ),
-    listAreas(LIMITS.areas),
+    listAreas(LIMITS.areas, hidden),
+    hidden.length
+      ? sql.unsafe<Array<{ n: number }>>(
+          `select count(*)::int as n from relay.entries
+            where kind = 'handoff' and handoff_state = 'open' and archived_at is null and assignee in ($1, 'any')
+              and area = any($2::text[])`,
+          [me, hidden] as never[],
+        )
+      : Promise.resolve([{ n: 0 }]),
   ]);
 
   // After the briefing's own queries, never alongside them: parallel queries can stall on the transaction pooler.
@@ -218,6 +238,8 @@ export async function buildBriefing(
     reminder: SAVE_REMINDER,
     makado_upcoming: makadoUpcoming,
     makado_rule: MAKADO_RULE,
+    private_areas: hidden,
+    private_open_handoffs: privateOpen?.n ?? 0,
     health_warnings: healthWarnings,
   };
 }
@@ -352,6 +374,15 @@ export function renderBriefingText(b: Briefing, opts: { toolHint?: "mcp" | "rest
 
   lines.push("", "## Known areas (reuse these names)");
   lines.push(b.known_areas.length ? b.known_areas.map((a) => `${a.area} (${a.entries})`).join(", ") : "None yet.");
+  if (b.private_areas?.length) {
+    const open = b.private_open_handoffs
+      ? ` ${b.private_open_handoffs} open handoff${b.private_open_handoffs === 1 ? " is" : "s are"} waiting there for you.`
+      : "";
+    lines.push(
+      `Private, left out of this briefing and of searches that don't name them: ${b.private_areas.join(", ")}.${open} ` +
+        "Keep that work separate from business work; to work on it, search with the area set to it.",
+    );
+  }
 
   lines.push("", "---", b.makado_rule);
   if (opts.toolHint === "rest") {

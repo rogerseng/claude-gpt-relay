@@ -163,11 +163,12 @@ export function buildMcpServer(actor: Actor): McpServer {
       title: "Search Cerebro",
       description:
         "Search the shared memory by words, kind, area or author. Use it before answering questions about past decisions, " +
-        "rates, dates or project history, and to find an ID to complete or archive.",
+        "rates, dates or project history, and to find an ID to complete or archive. " +
+        "Private areas (Roger's church work, area ward-clerk) are left out unless you set area to one of them.",
       inputSchema: {
         query: z.string().max(300).optional().describe("Words to look for. Leave empty to list recent entries."),
         kind: z.enum(KINDS).optional(),
-        area: z.string().max(80).optional(),
+        area: z.string().max(80).optional().describe("Only this area. Name a private area such as ward-clerk here to search it."),
         author: z.enum(AUTHORS).optional().describe("Who saved it"),
         assignee: z.enum(ASSIGNEES).optional().describe("Handoffs assigned to this person"),
         open_handoffs_only: z.boolean().optional(),

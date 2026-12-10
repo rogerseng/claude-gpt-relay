@@ -5,6 +5,7 @@
 //   CRON_SECRET=... RELAY_DASHBOARD_PASSWORD=... npm run test:e2e
 
 import { spawnSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -340,6 +341,66 @@ await check("the Claude Code hook script prints the briefing", async () => {
 });
 
 /* ---------- Nightly upkeep ---------- */
+
+/* ---------- Private areas (church work) ---------- */
+
+const derived = (label, purpose) =>
+  label + createHmac("sha256", process.env.RELAY_DASHBOARD_PASSWORD).update(purpose).digest("base64url").slice(0, 40);
+const CHURCH = { note: `Bishopric agenda order ${RUN}`, handoff: `Draft the ward email ${RUN}` };
+const churchIds = {};
+
+await check("GPT saves church work in the private ward-clerk area", async () => {
+  const n = await api("POST", "/api/v1/entries", { body: { kind: "note", area: "Ward Clerk", title: CHURCH.note } });
+  const h = await api("POST", "/api/v1/entries", { body: { kind: "handoff", area: "ward-clerk", title: CHURCH.handoff, assignee: "claude" } });
+  assert(n.status === 201 || n.status === 200, n.text.slice(0, 200));
+  assert(h.status === 201 || h.status === 200, h.text.slice(0, 200));
+  churchIds.note = n.json.entry.id;
+  churchIds.handoff = h.json.entry.id;
+  assert(n.json.entry.area === "ward-clerk", n.json.entry.area);
+});
+
+await check("Claude's briefing leaves church work out but says it is there", async () => {
+  const t = toolText(await code.callTool({ name: "relay_briefing", arguments: { peek: true } }));
+  assert(!t.includes(CHURCH.note) && !t.includes(CHURCH.handoff), "church entry leaked into the briefing");
+  assert(/Private, left out of this briefing.*ward-clerk\. 1 open handoff is waiting there/.test(t), "private-areas line missing");
+  assert(!/^ward-clerk \(/m.test(t) && !t.includes(", ward-clerk ("), "ward-clerk listed as a known area");
+});
+
+await check("GPT's JSON briefing leaves church work out", async () => {
+  const r = await api("GET", "/api/v1/briefing?peek=true");
+  const all = JSON.stringify(r.json);
+  assert(r.status === 200 && !all.includes(CHURCH.note) && !all.includes(CHURCH.handoff), "church entry in GPT's briefing");
+  assert(JSON.stringify(r.json.private_areas ?? r.json.briefing?.private_areas) === '["ward-clerk"]', "private_areas missing");
+});
+
+await check("default search leaves church work out; naming the area finds it", async () => {
+  const plain = toolText(await code.callTool({ name: "relay_search", arguments: { query: RUN } }));
+  assert(!plain.includes(CHURCH.note), "found without naming the area");
+  const named = toolText(await code.callTool({ name: "relay_search", arguments: { query: RUN, area: "ward-clerk" } }));
+  assert(named.includes(CHURCH.note) && named.includes(CHURCH.handoff), named.slice(0, 200));
+  const rest = await api("GET", `/api/v1/entries/search?query=${encodeURIComponent(RUN)}`);
+  assert(!rest.json.entries.some((e) => e.area === "ward-clerk"), "REST search leaked church work");
+  const restNamed = await api("GET", `/api/v1/entries/search?query=${encodeURIComponent(RUN)}&area=ward-clerk`);
+  assert(restNamed.json.entries.length === 2, `got ${restNamed.json.entries.length}`);
+});
+
+await check("relay_get still opens a church entry by ID", async () => {
+  const t = toolText(await code.callTool({ name: "relay_get", arguments: { id: churchIds.note.slice(0, 8) } }));
+  assert(t.includes(CHURCH.note), t.slice(0, 200));
+});
+
+await check("the Mac widget leaves church work out", async () => {
+  const r = await api("GET", "/api/v1/widget", { token: derived("relay_widget_", "relay-mac-widget-v1") });
+  assert(r.status === 200, `got ${r.status}`);
+  assert(!r.text.includes(CHURCH.note) && !r.text.includes(CHURCH.handoff), "church entry on the widget");
+});
+
+await check("the export (backups) still holds church work", async () => {
+  const r = await api("GET", "/api/v1/export", { token: derived("relay_backup_", "relay-backup-v1") });
+  assert(r.status === 200, `got ${r.status}`);
+  const ids_ = r.json.tables.entries.map((e) => e.id);
+  assert(ids_.includes(churchIds.note) && ids_.includes(churchIds.handoff), "church entries missing from export");
+});
 
 await check("upkeep without CRON_SECRET is refused", async () => {
   const r = await api("GET", "/api/cron/upkeep", { token: null });
