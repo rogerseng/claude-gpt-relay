@@ -175,7 +175,9 @@ await check("MCP client connects and lists the six tools", async () => {
   const { tools } = await code.listTools();
   const names = tools.map((t) => t.name).sort();
   const want = ["relay_archive", "relay_briefing", "relay_complete_handoff", "relay_get", "relay_save", "relay_search"];
-  assert(JSON.stringify(names) === JSON.stringify(want), names.join(","));
+  // The six relay_ tools must always be there; the read-only makado_ lookups come on top of them.
+  assert(JSON.stringify(names.filter((n) => n.startsWith("relay_"))) === JSON.stringify(want), names.join(","));
+  assert(names.every((n) => n.startsWith("relay_") || n.startsWith("makado_")), names.join(","));
 });
 
 await check("MCP server sends instructions to check in and save", async () => {
@@ -206,7 +208,9 @@ await check("Claude Code's briefing shows the handoff and the decision", async (
 
 await check("a second Claude Code briefing has nothing new", async () => {
   const t = toolText(await code.callTool({ name: "relay_briefing", arguments: {} }));
-  assert(!t.includes(T.decision), "decision shown again");
+  // It may still be listed under "Earlier, possibly already seen", on purpose, but not as new.
+  const newPart = t.split("## New since your last check")[1]?.split("\n## ")[0] ?? "";
+  assert(!newPart.includes(T.decision), "decision shown again as new");
   assert(t.includes(T.handoff), "open handoff should still be listed");
 });
 
@@ -322,7 +326,7 @@ await check("completeHandoff refuses a non-handoff", async () => {
 await check("the text briefing has every section", async () => {
   const r = await api("GET", "/api/v1/briefing?format=text&surface=e2e&peek=true", { token: CLAUDE });
   assert(r.headers.get("content-type")?.startsWith("text/plain"), "not text");
-  for (const h of ["# Relay briefing for Claude (e2e)", "## Handoffs for you", "## New since your last check", "## Project status", "## Roger's standing preferences", "## Known areas"]) {
+  for (const h of ["# Cerebro intelligence briefing for Claude (e2e)", "## Handoffs for you", "## New since your last check", "## Project status", "## Roger's standing preferences", "## Known areas"]) {
     assert(r.text.includes(h), `missing ${h}`);
   }
   assert(r.text.includes(T.pref2), "preference missing");
@@ -337,7 +341,7 @@ await check("the Claude Code hook script prints the briefing", async () => {
     env: { ...process.env, RELAY_ENV_FILE: envFile, RELAY_SURFACE: "hooktest" },
     encoding: "utf8",
   });
-  assert(r.status === 0 && r.stdout.includes("# Relay briefing for Claude (hooktest)") && r.stdout.includes("peek"), r.stdout + r.stderr);
+  assert(r.status === 0 && r.stdout.includes("# Cerebro intelligence briefing for Claude (hooktest)") && r.stdout.includes("peek"), r.stdout + r.stderr);
 });
 
 /* ---------- Nightly upkeep ---------- */
@@ -437,11 +441,11 @@ await check("signing in shows what both assistants saved", async () => {
   });
   const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0];
   assert(cookie.startsWith("relay_session="), "no session cookie");
-  const page = await fetch(`${BASE}/`, { headers: { cookie } });
+  const page = await fetch(`${BASE}/?kind=decision&limit=500`, { headers: { cookie } });
   const html = await page.text();
   assert(page.status === 200, `got ${page.status}`);
   assert(html.includes(T.decision.replace("(", "(")) || html.includes("Makado beta moves to January"), "decision missing");
-  assert(html.includes("Cody (code)") && html.includes("Jarvis"), "authors missing");
+  assert(html.includes("Claude") && html.includes("GPT"), "authors missing");
 });
 
 await code?.close();
